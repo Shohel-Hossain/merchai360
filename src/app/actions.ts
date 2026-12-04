@@ -1,9 +1,9 @@
 "use server";
 import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { redirect, unstable_rethrow } from "next/navigation";
+import { redirect } from "next/navigation";
+import { back, guard, str } from "@/lib/action";
 import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -19,20 +19,6 @@ import { FIELD_KEYS, fieldDef } from "@/lib/catalog";
 import { norm } from "@/lib/analysis";
 import { can } from "@/lib/permissions";
 import type { BomCategory, BomLine, ItemKind } from "@/generated/prisma/client";
-
-const str = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
-const back = (path: string, msg: string, kind = "error"): never =>
-  redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}`);
-
-async function guard(path: string, fn: () => Promise<void>) {
-  try { await fn(); } catch (e) {
-    unstable_rethrow(e);
-    console.error(e);
-    // Only our own validation messages reach the user; database internals do not.
-    back(path, e instanceof Error && e.constructor === Error ? e.message : "Something went wrong. Please try again.");
-  }
-  revalidatePath("/", "layout");
-}
 
 // Compared against when the email is unknown, so response time does not reveal which accounts exist.
 const DUMMY_HASH = "$2b$12$jRpSTt5pxwe/dHPSWqVnju.ary5O.TYMfuRhByTi/huRIsaJQ/UFO";

@@ -13,6 +13,7 @@ enum Role {
   MERCHANDISER
   VIEWER
 }
+
 enum VersionStatus {
   UPLOADED
   EXTRACTING
@@ -20,21 +21,25 @@ enum VersionStatus {
   FAILED
   APPROVED
 }
+
 enum ReviewStatus {
   PENDING
   CONFIRMED
   REJECTED
 }
+
 enum ItemKind {
   FIELD
   MEASUREMENT
   BOM
 }
+
 enum Origin {
   AI
   MANUAL
   DEMO
 }
+
 enum QuoteCheck {
   VERIFIED
   OTHER_PAGE
@@ -42,16 +47,19 @@ enum QuoteCheck {
   UNCHECKABLE
   NONE
 }
+
 enum IssueType {
   MISSING
   CONFLICT
   UNCLEAR
 }
+
 enum Severity {
   HIGH
   MEDIUM
   LOW
 }
+
 enum BomCategory {
   FABRIC
   TRIM
@@ -60,13 +68,14 @@ enum BomCategory {
 }
 
 model Organization {
-  id        String     @id @default(cuid())
+  id        String       @id @default(cuid())
   name      String
-  createdAt DateTime   @default(now())
+  createdAt DateTime     @default(now())
   users     User[]
   techPacks TechPack[]
   auditLogs AuditLog[]
   aiLogs    AiUsageLog[]
+  settings  Json         @default("{}")
 }
 
 model User {
@@ -111,81 +120,81 @@ model TechPack {
 }
 
 model TechPackVersion {
-  id            String          @id @default(cuid())
-  techPackId    String
-  techPack      TechPack        @relation(fields: [techPackId], references: [id], onDelete: Cascade)
-  versionNo     Int
-  fileName      String
-  mimeType      String
-  fileSize      Int
-  fileSha256    String
-  fileData      Bytes
-  status        VersionStatus   @default(UPLOADED)
-  error         String?
-  summary       String          @default("")
-  model         String?
-  isDemo        Boolean         @default(false)
-  orderQty      Int?
-  uploadedById  String
-  startedAt     DateTime?
-  approvedById  String?
-  approvedAt    DateTime?
-  createdAt     DateTime        @default(now())
-  items         ExtractedItem[]
-  issues        Issue[]
-  questions     Question[]
-  bomLines      BomLine[]
+  id           String          @id @default(cuid())
+  techPackId   String
+  techPack     TechPack        @relation(fields: [techPackId], references: [id], onDelete: Cascade)
+  versionNo    Int
+  fileName     String
+  mimeType     String
+  fileSize     Int
+  fileSha256   String
+  fileData     Bytes
+  status       VersionStatus   @default(UPLOADED)
+  error        String?
+  summary      String          @default("")
+  model        String?
+  isDemo       Boolean         @default(false)
+  orderQty     Int?
+  uploadedById String
+  startedAt    DateTime?
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime        @default(now())
+  items        ExtractedItem[]
+  issues       Issue[]
+  questions    Question[]
+  bomLines     BomLine[]
 
   @@unique([techPackId, versionNo])
 }
 
 model ExtractedItem {
-  id          String       @id @default(cuid())
-  versionId   String
-  version     TechPackVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  kind        ItemKind
-  section     String
-  key         String
-  subject     String       @default("")
-  label       String
-  value       String       @default("")
-  unit        String       @default("")
-  size        String       @default("")
-  tolPlus     String       @default("")
-  tolMinus    String       @default("")
-  placement   String       @default("")
-  color       String       @default("")
-  supplier    String       @default("")
-  consumption String       @default("")
-  price       String       @default("")
-  currency    String       @default("")
-  page        Int?
-  location    String       @default("")
-  quote       String       @default("")
-  quoteCheck  QuoteCheck   @default(NONE)
-  uncertain   Boolean      @default(false)
-  origin      Origin
-  original    Json?
-  status      ReviewStatus @default(PENDING)
+  id           String          @id @default(cuid())
+  versionId    String
+  version      TechPackVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  kind         ItemKind
+  section      String
+  key          String
+  subject      String          @default("")
+  label        String
+  value        String          @default("")
+  unit         String          @default("")
+  size         String          @default("")
+  tolPlus      String          @default("")
+  tolMinus     String          @default("")
+  placement    String          @default("")
+  color        String          @default("")
+  supplier     String          @default("")
+  consumption  String          @default("")
+  price        String          @default("")
+  currency     String          @default("")
+  page         Int?
+  location     String          @default("")
+  quote        String          @default("")
+  quoteCheck   QuoteCheck      @default(NONE)
+  uncertain    Boolean         @default(false)
+  origin       Origin
+  original     Json?
+  status       ReviewStatus    @default(PENDING)
   reviewedById String?
-  reviewedAt  DateTime?
-  sortOrder   Int          @default(0)
-  bomLines    BomLine[]
+  reviewedAt   DateTime?
+  sortOrder    Int             @default(0)
+  bomLines     BomLine[]
 
   @@index([versionId, kind])
 }
 
 model Issue {
-  id        String          @id @default(cuid())
-  versionId String
-  version   TechPackVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  type      IssueType
-  severity  Severity
-  message   String
-  location  String          @default("")
-  source    String // "AI", "RULE" or "DEMO"
-  resolved  Boolean         @default(false)
-  resolution String         @default("")
+  id         String          @id @default(cuid())
+  versionId  String
+  version    TechPackVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  type       IssueType
+  severity   Severity
+  message    String
+  location   String          @default("")
+  source     String // "AI", "RULE" or "DEMO"
+  resolved   Boolean         @default(false)
+  resolution String          @default("")
 }
 
 model Question {
@@ -200,26 +209,26 @@ model Question {
 }
 
 model BomLine {
-  id            String          @id @default(cuid())
-  versionId     String
-  version       TechPackVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  sourceItemId  String?
-  sourceItem    ExtractedItem?  @relation(fields: [sourceItemId], references: [id], onDelete: SetNull)
-  category      BomCategory
-  item          String
-  description   String          @default("")
-  placement     String          @default("")
-  color         String          @default("")
-  supplier      String          @default("")
-  consumption   Decimal?        @db.Decimal(18, 6)
-  unit          String          @default("")
-  wastagePct    Decimal?        @db.Decimal(7, 3)
-  price         Decimal?        @db.Decimal(18, 6)
-  currency      String          @default("")
-  status        ReviewStatus    @default(PENDING)
-  revision      Int             @default(1)
-  updatedAt     DateTime        @updatedAt
-  revisions     BomRevision[]
+  id           String          @id @default(cuid())
+  versionId    String
+  version      TechPackVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  sourceItemId String?
+  sourceItem   ExtractedItem?  @relation(fields: [sourceItemId], references: [id], onDelete: SetNull)
+  category     BomCategory
+  item         String
+  description  String          @default("")
+  placement    String          @default("")
+  color        String          @default("")
+  supplier     String          @default("")
+  consumption  Decimal?        @db.Decimal(18, 6)
+  unit         String          @default("")
+  wastagePct   Decimal?        @db.Decimal(7, 3)
+  price        Decimal?        @db.Decimal(18, 6)
+  currency     String          @default("")
+  status       ReviewStatus    @default(PENDING)
+  revision     Int             @default(1)
+  updatedAt    DateTime        @updatedAt
+  revisions    BomRevision[]
 
   @@unique([versionId, sourceItemId])
 }
@@ -262,4 +271,357 @@ model AiUsageLog {
   success      Boolean
   error        String?
   createdAt    DateTime     @default(now())
+}
+
+enum OrderStatus {
+  NEW
+  CONFIRMED
+  IN_PRODUCTION
+  SHIPPED
+  CLOSED
+  CANCELLED
+}
+
+enum ProductType {
+  KNIT
+  WOVEN
+  SWEATER
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  DONE
+}
+
+enum SampleType {
+  DEVELOPMENT
+  PROTO
+  FIT
+  SIZE_SET
+  PP
+  TOP
+  SHIPMENT
+  PHOTO
+}
+
+enum SampleStatus {
+  REQUESTED
+  IN_PROGRESS
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum MaterialType {
+  YARN
+  FABRIC
+  TRIM
+  ACCESSORY
+  PACKAGING
+}
+
+enum BookingStatus {
+  REQUISITION
+  BOOKED
+  PARTIAL
+  IN_HOUSE
+  CANCELLED
+}
+
+enum CostStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+model Buyer {
+  id                String   @id @default(cuid())
+  orgId             String
+  createdAt         DateTime @default(now())
+  name              String
+  country           String   @default("")
+  contactPerson     String   @default("")
+  email             String   @default("")
+  phone             String   @default("")
+  productCategories String   @default("")
+  requirements      String   @default("")
+  communication     String   @default("")
+  orders            Order[]
+
+  @@unique([orgId, name])
+  @@index([orgId])
+}
+
+model Supplier {
+  id                String      @id @default(cuid())
+  orgId             String
+  createdAt         DateTime    @default(now())
+  name              String
+  country           String      @default("")
+  contactPerson     String      @default("")
+  email             String      @default("")
+  phone             String      @default("")
+  productCategories String      @default("")
+  leadTimeDays      Int?
+  rating            Int?
+  performance       String      @default("")
+  quotations        Quotation[]
+  bookings          Booking[]
+
+  @@unique([orgId, name])
+  @@index([orgId])
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  orgId           String
+  createdAt       DateTime      @default(now())
+  buyerId         String
+  buyer           Buyer         @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  internalNo      String
+  buyerPo         String
+  styleNo         String
+  productCategory String        @default("")
+  productType     ProductType   @default(KNIT)
+  unitPrice       Decimal       @db.Decimal(18, 4)
+  currency        String
+  orderDate       DateTime      @db.Date
+  deliveryDate    DateTime?     @db.Date
+  shipmentDate    DateTime      @db.Date
+  shippedDate     DateTime?     @db.Date
+  factory         String        @default("")
+  merchandiserId  String?
+  status          OrderStatus   @default(NEW)
+  breakdown       Json          @default("[]")
+  quantity        Int           @default(0)
+  techPackId      String?
+  notes           String        @default("")
+  revision        Int           @default(1)
+  tna             TnaActivity[]
+  samples         Sample[]
+  bookings        Booking[]
+
+  @@unique([orgId, internalNo])
+  @@index([orgId])
+}
+
+model OrderRevision {
+  id        String   @id @default(cuid())
+  orgId     String
+  orderId   String
+  revision  Int
+  snapshot  Json
+  userName  String
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+}
+
+model TnaTemplate {
+  id         String   @id @default(cuid())
+  orgId      String
+  createdAt  DateTime @default(now())
+  name       String
+  buyerId    String?
+  activities Json
+
+  @@index([orgId])
+}
+
+model TnaActivity {
+  id        String     @id @default(cuid())
+  orgId     String
+  createdAt DateTime   @default(now())
+  orderId   String
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  seq       Int
+  name      String
+  planned   DateTime   @db.Date
+  actual    DateTime?  @db.Date
+  dependsOn Int?
+  ownerId   String?
+  status    TaskStatus @default(PENDING)
+  notes     String     @default("")
+
+  @@index([orgId])
+}
+
+model Sample {
+  id            String       @id @default(cuid())
+  orgId         String
+  createdAt     DateTime     @default(now())
+  orderId       String?
+  order         Order?       @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  styleNo       String
+  type          SampleType
+  status        SampleStatus @default(REQUESTED)
+  requiredDate  DateTime?    @db.Date
+  submittedDate DateTime?    @db.Date
+  decisionDate  DateTime?    @db.Date
+  revision      Int          @default(1)
+  ownerId       String?
+  comments      String       @default("")
+
+  @@index([orgId])
+}
+
+model Quotation {
+  id           String       @id @default(cuid())
+  orgId        String
+  createdAt    DateTime     @default(now())
+  supplierId   String
+  supplier     Supplier     @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  item         String
+  materialType MaterialType
+  price        Decimal      @db.Decimal(18, 4)
+  currency     String
+  unit         String
+  moq          String       @default("")
+  leadTimeDays Int?
+  validUntil   DateTime?    @db.Date
+  notes        String       @default("")
+
+  @@index([orgId])
+}
+
+model Booking {
+  id           String        @id @default(cuid())
+  orgId        String
+  createdAt    DateTime      @default(now())
+  orderId      String
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  supplierId   String?
+  supplier     Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  materialType MaterialType
+  item         String
+  requiredQty  Decimal       @db.Decimal(18, 4)
+  bookedQty    Decimal       @default(0) @db.Decimal(18, 4)
+  receivedQty  Decimal       @default(0) @db.Decimal(18, 4)
+  unit         String
+  price        Decimal?      @db.Decimal(18, 4)
+  currency     String        @default("")
+  status       BookingStatus @default(REQUISITION)
+  bookingDate  DateTime?     @db.Date
+  expectedDate DateTime?     @db.Date
+  notes        String        @default("")
+
+  @@index([orgId])
+}
+
+model CostSheet {
+  id          String        @id @default(cuid())
+  orgId       String
+  createdAt   DateTime      @default(now())
+  styleNo     String
+  buyerName   String        @default("")
+  productType ProductType
+  currency    String
+  orderId     String?
+  versions    CostVersion[]
+
+  @@index([orgId])
+}
+
+model CostVersion {
+  id         String     @id @default(cuid())
+  sheetId    String
+  sheet      CostSheet  @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  versionNo  Int
+  label      String
+  data       Json
+  result     Json
+  status     CostStatus @default(DRAFT)
+  userName   String
+  approvedBy String?
+  createdAt  DateTime   @default(now())
+
+  @@unique([sheetId, versionNo])
+}
+
+model Calculation {
+  id         String   @id @default(cuid())
+  orgId      String
+  createdAt  DateTime @default(now())
+  calculator String
+  title      String
+  inputs     Json
+  result     Json
+  userName   String
+
+  @@index([orgId])
+}
+
+model EmailDraft {
+  id        String   @id @default(cuid())
+  orgId     String
+  createdAt DateTime @default(now())
+  subject   String
+  body      String
+  to        String   @default("")
+  template  String   @default("")
+  buyerId   String?
+  userName  String
+  updatedAt DateTime @updatedAt
+
+  @@index([orgId])
+}
+
+model Reminder {
+  id        String   @id @default(cuid())
+  orgId     String
+  createdAt DateTime @default(now())
+  userId    String
+  title     String
+  due       DateTime @db.Date
+  done      Boolean  @default(false)
+  link      String   @default("")
+
+  @@index([orgId])
+}
+
+model Document {
+  id         String   @id @default(cuid())
+  orgId      String
+  createdAt  DateTime @default(now())
+  groupKey   String
+  versionNo  Int      @default(1)
+  title      String
+  category   String
+  tags       String   @default("")
+  restricted Boolean  @default(false)
+  orderId    String?
+  buyerId    String?
+  fileName   String
+  mimeType   String
+  fileSize   Int
+  fileData   Bytes
+  userName   String
+
+  @@unique([orgId, groupKey, versionNo])
+  @@index([orgId])
+}
+
+model Workbook {
+  id        String   @id @default(cuid())
+  orgId     String
+  createdAt DateTime @default(now())
+  name      String
+  sheets    Json
+  userName  String
+
+  @@index([orgId])
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  orgId     String
+  createdAt DateTime @default(now())
+  userId    String
+  title     String
+  context   String   @default("")
+  messages  Json     @default("[]")
+
+  @@index([orgId])
 }

@@ -1,21 +1,26 @@
-# MerchAI 360: Tech Pack Analyzer
+# MerchAI 360
+AI workspace for garments merchandising: costing, consumption, tech pack analysis, BOM, orders, TNA, samples, materials, email, spreadsheets, reports, documents and buyer/supplier records. Next.js, TypeScript, Tailwind, Recharts, PostgreSQL, Prisma, Claude API.
 
-First delivered module of MerchAI 360 (Module 04), with the parts it needs: sign-in, roles, organizations, audit log and a BOM built from confirmed tech pack data.
+## Modules
+| Menu | What it does |
+|---|---|
+| Dashboard | Order, approval, booking and TNA counts, charts, shipments, profitability from saved costings, alerts; buyer filter |
+| AI Copilot | Chat with an optional order or other record as context (needs API key) |
+| Costing | Knit, woven, sweater sheets; fabric, trims, CM, wash/print/embroidery, commercial; per-line formulas; own exchange rates and rules; immutable versions, comparison, manager approval; Excel/PDF. A missing input blocks the totals |
+| Consumption | 20 calculators and a unit converter with formula, steps, save and PDF/Excel export |
+| Tech Pack | Upload PDF, DOCX, XLSX, image; Claude extraction with source quotes; review, confirm, approve, compare versions |
+| BOM | Built from confirmed tech pack entries; requirement and value; approval and revisions |
+| Orders | Color/size breakdown, revision history, duplication, attachments, activity log |
+| TNA Calendar | Buyer templates, dates counted back from shipment, dependencies, Gantt, delay alerts |
+| Samples, Fabric & Trims | Sample status and history; bookings, requisitions, in-house and shortage, quotation comparison |
+| Email Studio | 17 templates, AI rewrite/Bangla to English/reply/summary, saved drafts, .eml, reminders. Nothing is sent by the app |
+| Excel Assistant | Upload XLSX/CSV, find errors, clean, pivot, compare sheets, ask AI, export |
+| Reports | 10 reports and an order summary, Excel and PDF |
+| Documents | Categories, tags, versions, manager-only files |
+| Buyers & Suppliers | Contacts, order, quotation, booking and email history |
+| Also | Global search, Ctrl+K commands, quick actions, notifications, settings, roles, audit log, separate data per organization |
 
-## What works
-- Upload PDF (including scanned), DOCX, XLSX, JPG, PNG
-- Claude extraction into specifications, measurements, BOM entries, missing/conflict issues and buyer questions
-- Page/location and quoted source per entry; quotes are checked against the file's text where it has one
-- Review: edit, confirm, reject, add by hand; manager approval locks a version
-- Automatic missing-information and conflict checks (no AI needed)
-- Version comparison with measurement differences and tolerance flags
-- BOM with deterministic requirement/value calculation, approval and revision history
-- Preliminary costing input sheet; Excel (with formulas) and PDF export
-- Buyer question list and a copyable email draft (nothing is ever sent)
-
-## Not built yet
-Dashboard, costing engine, consumption calculators, Email Studio, Copilot, orders, TNA, samples, fabric & trims, Excel assistant, reports, document library, buyer/supplier CRM. OpenAI and Gemini adapters (the interface is in `src/lib/ai/provider.ts`).
-The 12-step demonstration workflow in the specification therefore covers only: upload, extract, review, BOM.
+AI output is a draft. It never approves costing, changes specifications, submits orders or sends messages.
 
 ## Install
 Needs Node.js 22+ and PostgreSQL 14+ (or Docker).
@@ -41,36 +46,50 @@ Password for all: `Demo-Pass-2026!`
 
 Seeded results are a prepared fixture, not AI output, and are labelled "Demo data" in the app.
 
-## Demo walk-through
-1. Sign in as merchandiser, open NV-KT-2417, version v1.
-2. On Specifications, Measurements and BOM entries, use "Confirm all with a verified quote".
-3. Body fabric weight is stated as both 180 and 200 GSM: reject one, confirm the other.
-4. BOM tab: generate, enter order quantity, consumption, unit, wastage, price, currency.
-5. Missing & conflicts: resolve high-severity issues with a note.
-6. Sign in as manager and approve. Export Excel/PDF.
-7. Open v2 and Compare versions.
+## Demo walk-through (the 12 steps)
+Sign in as merchandiser. Steps 3-4 and 8 call Claude and need `ANTHROPIC_API_KEY`; without a key, use the seeded tech pack NV-KT-2417.
+1. Buyers & Suppliers: New buyer.
+2. Orders: New order with a new style number (a style is recorded on its order, tech pack and costing).
+3. Tech Pack: Upload `samples/NV-KT-2417-tech-pack-v2.pdf`.
+4. Review the extracted entries, confirm or correct them, generate the BOM.
+5. BOM tab: enter quantity, consumption, unit, wastage, price.
+6. Consumption: Knit fabric consumption, save.
+7. Costing: new sheet for the order, import the BOM version, enter the remaining inputs, save a version, submit. Sign in as manager to approve.
+8. Email Studio: costing template, fill the placeholders, save, open in your mail app.
+9. Orders: confirm the order (status), check the breakdown.
+10. TNA: generate the calendar, update activities.
+11. Samples: add a PP sample and record the approval.
+12. Order page: Summary PDF or Excel.
+
+The seed also holds three fictional orders with TNA, samples, bookings, quotations and a submitted costing.
 
 ## Tests
-`npm test` runs calculation, unit, completeness, comparison, source-check, file and AI-client tests. The AI client is tested against a local stand-in server.
+`npm test` runs 58 tests: every calculator, costing rules, TNA, spreadsheet tools, exports, units, tech pack checks, file handling and the AI client (against a local stand-in server).
 
 | Calculation case | Expected |
 |---|---|
-| 0.285 kg x 25,000 pcs x (1 + 5%) | 7481.25 kg |
-| 7481.25 kg x 6.40 USD | 47880.00 USD |
-| 0.1 x 3 pcs x price 0.2 | 0.06 (no floating point drift) |
-| Wastage left blank | no result; "input required" |
-| 10 in vs 26 cm | +0.6 cm |
+| Knit: body 70, sleeve 22, allowance 8, 1/2 chest 53, allowance 3 cm, 180 GSM, 10% | 2.6611 kg/dozen |
+| Costing: 3 kg/dz, 10% wastage, price 5 + dyeing 1 | 1.6500 USD/pc fabric |
+| Plus CM 12/dz, commission 5% of FOB, profit 15% on FOB | FOB 3.3125 |
+| BOM: 0.285 kg x 25,000 pcs x 1.05 | 7481.25 kg |
+| Sweater: 453.59237 g garment, no loss | 12 lb/dozen |
+| GSM: 1.8 g from 100 cm2 | 180 |
+| Size ratio 1:1:1 of 100 pcs | 34 + 33 + 33 |
+| Price left blank | no total; listed as missing |
 
 ## Verification status
-- Unit tests, type check, production build and a browser run of the workflow were done against PostgreSQL 16.
-- **No call to the real Claude API has been made** (no key was available). Test extraction on real tech packs and check results against the files before relying on it.
-- `prisma/migrations/0001_init/migration.sql` was written to match `schema.prisma` without Prisma's migration engine (it could not be downloaded in the build environment). It applies cleanly and the app runs on it. Before your first schema change, run `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma` against a migrated database to confirm there is no drift.
+- 58 unit tests, production build, and a scripted browser run through every menu (create/update flows, exports, viewer restrictions, cross-organization access, phone width) against PostgreSQL 16.
+- **No call to the real Claude API has been made** (no key was available); AI features were exercised against a local stand-in. Check real extraction and writing quality before relying on it.
+- The files in `prisma/migrations` were generated to match `schema.prisma` without Prisma's migration engine (it could not be downloaded in the build environment). They apply cleanly and the app runs on them. Before your first schema change, run `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma` against a migrated database to check for drift.
+- Calculator formulas, the standard TNA template and cost heads are starting points. Check them against your factory's rules.
 
-## Limits
-- UI is hand-built with Tailwind; shadcn/ui and Recharts are not used in this module.
-- Uploaded files are stored in PostgreSQL. For large volumes, move them to object storage.
-- No malware scanning, password reset or two-factor sign-in yet.
+## Not included / limits
+- Only Claude is connected; OpenAI and Gemini adapters are not written (interface in `src/lib/ai/provider.ts`).
+- UI is hand-built with Tailwind, without shadcn/ui.
+- Alerts show inside the app only; no email, SMS or scheduled reminders. Email goes out through your own mail app.
+- Files are stored in PostgreSQL. No malware scanning, password reset or two-factor sign-in.
 - PDF export cannot draw Bangla or Chinese text (shown as "?"); Excel keeps it.
-- Merged specifications from several files into one version are not supported.
+- Excel Assistant reads up to 5,000 rows and 60 columns per sheet and does not keep cell styling.
+- Document permissions are two levels: everyone in the organization, or managers only.
 
 See `docs/DEPLOYMENT.md` and `docs/API.md`.

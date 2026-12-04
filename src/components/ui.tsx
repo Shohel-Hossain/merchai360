@@ -5,7 +5,7 @@ const tones: Record<string, string> = {
 const toneOf: Record<string, string> = {
   APPROVED: "green", CONFIRMED: "green", VERIFIED: "green", REVIEW: "blue", EXTRACTING: "blue", UPLOADED: "gray",
   PENDING: "amber", OTHER_PAGE: "amber", UNCHECKABLE: "gray", NOT_FOUND: "red", FAILED: "red", REJECTED: "red",
-  HIGH: "red", MEDIUM: "amber", LOW: "gray",
+  NEW: "blue", CONFIRMED_ORDER: "green", IN_PRODUCTION: "blue", SHIPPED: "green", SUBMITTED: "blue", DRAFT: "gray", DONE: "green", OVERDUE: "red", AT_RISK: "amber", DUE_SOON: "amber", ON_TRACK: "gray", LATE_DONE: "amber", REQUISITION: "amber", BOOKED: "blue", PARTIAL: "amber", IN_HOUSE: "green", REQUESTED: "amber", HIGH: "red", MEDIUM: "amber", LOW: "gray",
 };
 export const Badge = ({ value, children, tone }: { value?: string; children?: React.ReactNode; tone?: string }) => (
   <span className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${tones[tone ?? toneOf[value ?? ""] ?? "gray"]}`}>{children ?? value?.replace("_", " ")}</span>
