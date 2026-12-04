@@ -1,0 +1,13 @@
+@import "tailwindcss";
+@theme { --color-navy: #14213d; --color-accent: #4f46e5; --color-canvas: #f7f8fa; --color-edge: #e4e7ec; }
+body { background: var(--color-canvas); color: var(--color-navy); font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; }
+@utility card { @apply rounded-xl border border-edge bg-white; }
+@utility btn { @apply inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-lg border border-edge bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-50; }
+@utility btn-primary { @apply inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-lg border border-accent bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700; }
+@utility input { @apply w-full rounded-lg border border-edge bg-white px-2.5 py-1.5 text-sm outline-none focus:border-accent disabled:bg-slate-50 disabled:text-slate-500; }
+@utility label { @apply mb-1 block text-xs font-medium text-slate-500; }
+@layer components {
+  .table { width: 100%; @apply text-sm; }
+  .table th { @apply bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .table td { @apply border-t border-edge px-3 py-2 align-top; }
+}
