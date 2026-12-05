@@ -1,8 +1,9 @@
 import { iso } from "./dates";
+import { firstDate, reachedOn, type Entry } from "./production";
 
 /** Which TNA steps are proven finished by records already in the system. Matching is by activity name. */
 export type Facts = {
-  status: string; shippedDate: Date | null;
+  status: string; shippedDate: Date | null; quantity?: number; production?: Entry[];
   samples: { type: string; status: string; submittedDate: Date | null; decisionDate: Date | null }[];
   bookings: { materialType: string; status: string; bookingDate: Date | null }[];
 };
@@ -23,6 +24,10 @@ export function evidence(name: string, f: Facts, now: Date): Omit<Done, "seq"> |
     if (!l.length || !l.every((b) => (inHouse ? b.status === "IN_HOUSE" : b.status !== "REQUISITION"))) return null;
     return { ...dated(inHouse ? [] : l.map((b) => b.bookingDate), now), because: inHouse ? "all fabric bookings are in-house" : "all matching materials are booked" };
   };
+  const floor = (d: Date | null, because: string) => (d ? { ...dated([d], now), because } : null);
+  if (n === "cutting start" && f.production?.length) return floor(firstDate(f.production, "cut"), "cutting is recorded in production");
+  if (n === "sewing start" && f.production?.length) return floor(firstDate(f.production, "sewn"), "sewing is recorded in production");
+  if (n === "production completion" && f.production?.length) return floor(reachedOn(f.production, "packed", f.quantity ?? 0), "the full order quantity is packed");
   if (n === "order confirmation") return ["CONFIRMED", "IN_PRODUCTION", "SHIPPED", "CLOSED"].includes(f.status) ? { ...dated([], now), because: "the order is confirmed" } : null;
   if (n === "yarn booking") return booked(["YARN"]);
   if (n === "fabric booking") return booked(["FABRIC"]);

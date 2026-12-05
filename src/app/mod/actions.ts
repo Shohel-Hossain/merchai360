@@ -20,7 +20,8 @@ import { detectType, maxUploadBytes, safeName } from "@/lib/files";
 import { askAi, type Msg } from "@/lib/ai/text";
 import { guestUpload } from "@/lib/guest-limits";
 import { REOPENED } from "@/lib/tna-facts";
-import { automateOrder } from "@/lib/automation";
+import { automateOrder, catchUp, describe, type Outcome } from "@/lib/automation";
+import { RULES } from "@/lib/rules";
 import { control } from "@/lib/control";
 import { loadControl } from "@/lib/control-load";
 import { EMAIL_ACTIONS, type EmailAction } from "@/lib/emails";
@@ -77,7 +78,7 @@ export async function saveRecord(form: FormData) {
   back(`/${key}/${saved}`, note, "notice");
 }
 
-const automationNote = (r: { calendars: number; steps: number }) => `${r.calendars ? " TNA calendar created." : ""}${r.steps ? ` ${r.steps} TNA step(s) ticked automatically.` : ""}`;
+const automationNote = (r: Outcome) => (describe(r) ? ` Automatically: ${describe(r)}.` : "");
 
 /** A draft summary of the dashboard flags. It reads records and changes nothing. */
 export async function dailyBrief(lang: "en" | "bn", buyerId: string, ownerId: string): Promise<{ text?: string; error?: string }> {
@@ -241,6 +242,8 @@ export async function costStatus(form: FormData) {
     if (next !== "REJECTED") need((v!.result as { fixedCost: string | null }).fixedCost, "This costing has missing inputs and cannot be submitted or approved.");
     await db.costVersion.update({ where: { id }, data: { status: next, approvedBy: next === "APPROVED" ? user.name : null } });
     await audit(user, `costing.${action}`, "CostSheet", sheetId, { status: v!.status }, { versionNo: v!.versionNo, status: next });
+    // A manager's approval releases the requisitions that depend on it.
+    if (next === "APPROVED") try { await catchUp(user); } catch (e) { console.error(e); }
   });
 }
 
@@ -376,6 +379,16 @@ export async function saveSettings(form: FormData) {
     await audit(user, "settings.update", "Organization", user.orgId, user.org.settings, settings);
   });
   back("/settings", "Saved.", "notice");
+}
+export async function saveAutomation(form: FormData) {
+  const user = await requireUser("approve"); let note = "Saved.";
+  await guard("/settings", async () => {
+    const automation = Object.fromEntries(RULES.map(([k]) => [k, form.get(k) === "on"]));
+    await db.organization.update({ where: { id: user.orgId }, data: { settings: json({ ...(user.org.settings as object), automation }) } });
+    await audit(user, "settings.automation", "Organization", user.orgId, undefined, automation);
+    const r = await catchUp(user); if (describe(r)) note += ` Automatically: ${describe(r)}.`;
+  });
+  back("/settings", note, "notice");
 }
 export async function changePassword(form: FormData) {
   const user: CurrentUser = await requireUser();

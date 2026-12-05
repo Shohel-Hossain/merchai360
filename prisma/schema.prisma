@@ -402,6 +402,7 @@ model Order {
   tna             TnaActivity[]
   samples         Sample[]
   bookings        Booking[]
+  production      ProductionEntry[]
 
   @@unique([orgId, internalNo])
   @@index([orgId])
@@ -624,4 +625,23 @@ model Conversation {
   messages  Json     @default("[]")
 
   @@index([orgId])
+}
+
+model ProductionEntry {
+  id        String   @id @default(cuid())
+  orgId     String
+  createdAt DateTime @default(now())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  line      String   @default("")
+  cut       Int      @default(0)
+  sewn      Int      @default(0)
+  finished  Int      @default(0)
+  packed    Int      @default(0)
+  rejected  Int      @default(0)
+  userName  String
+
+  @@index([orgId])
+  @@index([orderId])
 }

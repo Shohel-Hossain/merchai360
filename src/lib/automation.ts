@@ -3,48 +3,80 @@ import { db } from "./db";
 import { audit } from "./audit";
 import { iso, today } from "./dates";
 import { generate, STANDARD_TNA, type TemplateRow } from "./tna";
-import { completable, UNDATED } from "./tna-facts";
-import type { Input } from "./control";
+import { hasWork, planOrder, tickNote, type OrderState, type RuleSettings } from "./rules";
+import type { CostData } from "./costing";
+import type { Prisma } from "@/generated/prisma/client";
 
 type User = Parameters<typeof audit>[0];
-const OPEN = ["NEW", "CONFIRMED", "IN_PRODUCTION"];
+export type Outcome = { calendars: number; steps: number; samples: number; bookings: number; updates: number };
+const none = (): Outcome => ({ calendars: 0, steps: 0, samples: 0, bookings: 0, updates: 0 });
+export const describe = (r: Outcome) => [r.calendars && `${r.calendars} TNA calendar(s) created`, r.steps && `${r.steps} TNA step(s) ticked`, r.samples && `${r.samples} sample(s) requested`, r.bookings && `${r.bookings} requisition(s) drafted`, r.updates && `${r.updates} status(es) updated`].filter(Boolean).join(", ");
 
-/** Brings one order up to date: creates a missing TNA calendar and ticks steps proven by records. */
-export async function automateOrder(user: User, orderId: string) {
-  const find = () => db.order.findFirst({ where: { id: orderId, orgId: user.orgId }, include: { tna: { orderBy: { seq: "asc" } }, samples: true, bookings: true } });
-  let o = await find();
-  const out = { calendars: 0, steps: 0 };
-  if (!o || o.status === "CANCELLED") return out;
-  if (!o.tna.length && OPEN.includes(o.status)) {
-    // The buyer's own template wins over the standard one.
-    const t = await db.tnaTemplate.findFirst({ where: { orgId: user.orgId, buyerId: o.buyerId }, orderBy: { createdAt: "desc" } });
-    const data = generate((t ? t.activities : STANDARD_TNA) as unknown as TemplateRow[], o.shipmentDate).map((x) => ({ ...x, orgId: user.orgId, orderId, ownerId: o!.merchandiserId }));
-    // The lock stops two dashboards opened at the same moment from creating the calendar twice.
-    const made = await db.$transaction(async (tx) => {
-      await tx.$executeRaw`select pg_advisory_xact_lock(hashtext(${orderId}))`;
-      if (await tx.tnaActivity.count({ where: { orderId } })) return false;
-      await tx.tnaActivity.createMany({ data });
-      return true;
-    });
-    if (made) { await audit(user, "tna.auto-create", "order", orderId, undefined, { template: t?.name ?? "Standard" }); out.calendars = 1; }
-    o = (await find())!;
-  }
-  for (const d of completable(o.tna, o, today())) {
-    const a = o.tna.find((x) => x.seq === d.seq)!;
-    const r = await db.tnaActivity.updateMany({ where: { id: a.id, status: { not: "DONE" } }, data: { status: "DONE", actual: d.date, notes: [a.notes, `Auto: ${d.because}${d.recorded ? "" : ` (${UNDATED})`}`].filter(Boolean).join(". ").slice(0, 500) } });
-    if (r.count) { await audit(user, "tna.auto-done", "order", orderId, { status: a.status }, { name: a.name, actual: iso(d.date), because: d.because }); out.steps++; }
-  }
-  return out;
+/** Reads orders with everything the rules look at, in a fixed number of queries. */
+async function states(c: Prisma.TransactionClient, orgId: string, ids?: string[]) {
+  // One at a time: inside a transaction these share a single connection.
+  const org = await c.organization.findUnique({ where: { id: orgId }, select: { settings: true } });
+  const orders = await c.order.findMany({ where: { orgId, status: { not: "CANCELLED" }, ...(ids ? { id: { in: ids } } : {}) }, include: { buyer: true, tna: { orderBy: { seq: "asc" } }, samples: true, bookings: true, production: true }, orderBy: { shipmentDate: "desc" }, take: 300 });
+  const sheets = await c.costSheet.findMany({ where: { orgId, versions: { some: { status: "APPROVED" } } }, include: { versions: { where: { status: "APPROVED" }, orderBy: { versionNo: "desc" }, take: 1 } } });
+  const markers = await c.auditLog.findMany({ where: { orgId, action: { in: ["auto.samples", "auto.bookings", "auto.resubmit"] }, entityId: { in: orders.flatMap((o) => [o.id, ...o.samples.map((s) => s.id)]) } }, select: { action: true, entityId: true } });
+  const list = orders.map((o) => {
+    const sheet = sheets.find((s) => s.orderId === o.id) ?? sheets.find((s) => !s.orderId && s.styleNo === o.styleNo && (!s.buyerName || s.buyerName.toLowerCase() === o.buyer.name.toLowerCase()));
+    const state: OrderState = { ...o, costing: sheet ? { versionNo: sheet.versions[0].versionNo, data: sheet.versions[0].data as unknown as CostData } : null };
+    return { order: o, state };
+  });
+  return { settings: (org?.settings as { automation?: RuleSettings } | null)?.automation, done: new Set(markers.map((m) => `${m.action}:${m.entityId}`)), list };
 }
 
-/** Catches up anything the save hooks did not see: older orders, imported data, sample data. Returns what changed. */
-export async function catchUp(user: User, input: Input) {
-  const now = today(), total = { calendars: 0, steps: 0 };
-  const pending = input.orders.filter((o) => o.status !== "CANCELLED" && ((!o.tna.length && OPEN.includes(o.status)) ||
-    completable(o.tna, { status: o.status, shippedDate: o.shippedDate, samples: input.samples.filter((s) => s.orderId === o.id).map((s) => ({ ...s, decisionDate: s.decisionDate ?? null })), bookings: input.bookings.filter((b) => b.orderId === o.id).map((b) => ({ ...b, bookingDate: b.bookingDate ?? null })) }, now).length > 0));
+/** Applies the rules to one order. Safe to call at any time and from several places at once. */
+export async function automateOrder(user: User, orderId: string): Promise<Outcome> {
+  return db.$transaction(async (tx) => {
+    // The lock stops two screens opened at the same moment from creating the same records twice.
+    await tx.$executeRaw`select pg_advisory_xact_lock(hashtext(${orderId}))`;
+    const out = none(), now = today();
+    let s = await states(tx, user.orgId, [orderId]);
+    if (!s.list.length) return out;
+    let { order: o, state } = s.list[0];
+    let plan = planOrder(state, s.settings, s.done, now);
+    if (plan.calendar) {
+      // The buyer's own template wins over the standard one.
+      const t = await tx.tnaTemplate.findFirst({ where: { orgId: user.orgId, buyerId: o.buyerId }, orderBy: { createdAt: "desc" } });
+      await tx.tnaActivity.createMany({ data: generate((t ? t.activities : STANDARD_TNA) as unknown as TemplateRow[], o.shipmentDate).map((a) => ({ ...a, orgId: user.orgId, orderId, ownerId: o.merchandiserId })) });
+      await audit(user, "tna.auto-create", "order", orderId, undefined, { template: t?.name ?? "Standard" }, tx);
+      out.calendars = 1;
+      s = await states(tx, user.orgId, [orderId]); ({ order: o, state } = s.list[0]);
+      plan = planOrder(state, s.settings, s.done, now);
+    }
+    for (const u of plan.bookingUpdates) { await tx.booking.update({ where: { id: u.id }, data: { status: u.to as "BOOKED" } }); await audit(user, "booking.auto-status", "booking", u.id, { status: u.from }, { status: u.to }, tx); out.updates++; }
+    if (plan.newBookings.length) {
+      await tx.booking.createMany({ data: plan.newBookings.map((b) => ({ ...b, orgId: user.orgId, orderId })) });
+      await audit(user, "auto.bookings", "order", orderId, undefined, plan.newBookings, tx);
+      out.bookings = plan.newBookings.length;
+    }
+    for (const { marker, ...x } of plan.newSamples) await tx.sample.create({ data: { ...x, type: x.type as "PP", orgId: user.orgId, orderId } });
+    for (const m of new Map(plan.newSamples.map((x) => [x.marker.entityId, x.marker])).values()) await audit(user, m.action, m.action === "auto.samples" ? "order" : "sample", m.entityId, undefined, { orderId }, tx);
+    out.samples = plan.newSamples.length;
+    for (const d of plan.ticks) {
+      const a = o.tna.find((x) => x.seq === d.seq)!;
+      const r = await tx.tnaActivity.updateMany({ where: { id: a.id, status: { not: "DONE" } }, data: { status: "DONE", actual: d.date, notes: [a.notes, tickNote(d)].filter(Boolean).join(". ").slice(0, 500) } });
+      if (r.count) { await audit(user, "tna.auto-done", "order", orderId, { status: a.status }, { name: a.name, actual: iso(d.date), because: d.because }, tx); out.steps++; }
+    }
+    if (plan.status) {
+      await tx.order.update({ where: { id: orderId }, data: { status: plan.status as "SHIPPED", revision: { increment: 1 } } });
+      await audit(user, "order.auto-status", "order", orderId, { status: o.status }, { status: plan.status }, tx);
+      out.updates++;
+    }
+    return out;
+  }, { timeout: 30_000 });
+}
+
+const add = (a: Outcome, b: Outcome) => { for (const k of Object.keys(a) as (keyof Outcome)[]) a[k] += b[k]; return a; };
+
+/** Catches up anything the save hooks did not see: older orders, imported data, newly approved costings, changed settings. */
+export async function catchUp(user: User, limit = 25): Promise<Outcome> {
+  const s = await states(db, user.orgId), now = today(), total = none();
   // A bounded batch per visit; the next refresh continues.
-  for (const o of pending.slice(0, 25)) {
-    try { const r = await automateOrder(user, o.id); total.calendars += r.calendars; total.steps += r.steps; } catch (e) { console.error(e); }
+  for (const { order } of s.list.filter((x) => hasWork(planOrder(x.state, s.settings, s.done, now))).slice(0, limit)) {
+    try { add(total, await automateOrder(user, order.id)); } catch (e) { console.error(e); }
   }
   return total;
 }

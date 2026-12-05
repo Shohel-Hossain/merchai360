@@ -1,6 +1,7 @@
 /** Merchandising control tower: pure rules, so every flag on the dashboard can be explained and tested. */
 import { addDays, diffDays, iso } from "./dates";
 import { riskOf } from "./tna";
+import { progress, type Entry } from "./production";
 import { UNDATED } from "./tna-facts";
 import { pretty } from "./resources";
 
@@ -13,14 +14,20 @@ export type COrder = {
 export type CSample = { id: string; orderId: string | null; styleNo: string; type: string; status: string; requiredDate: D; submittedDate: D; decisionDate?: D; revision: number };
 export type CBooking = { id: string; supplierId?: string | null; orderId: string; item: string; materialType: string; status: string; requiredQty: { toString(): string }; receivedQty: { toString(): string }; unit: string; expectedDate: D; bookingDate?: D };
 export type CSheet = { id: string; orderId: string | null; styleNo: string; versions: { versionNo: number; status: string }[] };
-export type Input = { orders: COrder[]; samples: CSample[]; bookings: CBooking[]; sheets: CSheet[]; packs: { id: string; styleNo: string; versionNo: number }[]; reminders: { id: string; title: string; due: Date }[] };
+export type Input = { production?: Entry[]; orders: COrder[]; samples: CSample[]; bookings: CBooking[]; sheets: CSheet[]; packs: { id: string; styleNo: string; versionNo: number }[]; reminders: { id: string; title: string; due: Date }[] };
 
 export type Level = "HIGH" | "MEDIUM" | "LOW";
-export type Action = { level: Level; area: "TNA" | "Sample" | "Material" | "Costing" | "Shipment" | "Tech pack" | "Reminder"; ref: string; text: string; due: D; href: string; email?: string; quick?: { kind: "tna" | "sample" | "reminder"; id: string; label: string } };
-export type Health = { order: COrder; light: "RED" | "AMBER" | "GREEN"; reasons: string[]; daysLeft: number; tnaPct: number | null; materialPct: number | null; next: string; nextDate: D; pp: string; costing: string };
+export type Action = { level: Level; area: "Production" | "TNA" | "Sample" | "Material" | "Costing" | "Shipment" | "Tech pack" | "Reminder"; ref: string; text: string; due: D; href: string; email?: string; quick?: { kind: "tna" | "sample" | "reminder"; id: string; label: string } };
+export type Health = { order: COrder; light: "RED" | "AMBER" | "GREEN"; reasons: string[]; daysLeft: number; tnaPct: number | null; materialPct: number | null; sewnPct: number | null; next: string; nextDate: D; pp: string; costing: string };
 
 export const isOpen = (s: string) => ["NEW", "CONFIRMED", "IN_PRODUCTION"].includes(s);
 const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+/** Compares the finish date at the recent sewing speed with the plan, or with a week before shipment. */
+function lateSewing(o: COrder, floor: ReturnType<typeof progress>) {
+  if (!floor.finish) return "";
+  const plan = o.tna.find((a) => /^production completion$/i.test(a.name))?.planned ?? addDays(o.shipmentDate, -7);
+  return floor.finish > plan ? `At ${floor.perDay} pcs a day sewing ends ${iso(floor.finish)}, ${days(diffDays(floor.finish, plan))} after plan` : "";
+}
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
 const received = (b: CBooking) => { const need = Number(b.requiredQty.toString()); return need > 0 ? Math.min(1, Number(b.receivedQty.toString()) / need) : b.status === "IN_HOUSE" ? 1 : 0; };
 const mail = (template: string, orderId: string, sample?: string) => `/email?template=${template}&orderId=${orderId}${sample ? `&sample=${sample}` : ""}`;
@@ -46,9 +53,11 @@ export function health(o: COrder, input: Input, now: Date): Health {
   if (!o.tna.length) amber.push("No TNA calendar");
   if (risks.some((r) => r.risk === "AT_RISK") && !overdue.length) amber.push("A TNA step is at risk");
   if (costing !== "Approved") amber.push(`Costing: ${costing.toLowerCase()}`);
+  const made = (input.production ?? []).filter((p) => p.orderId === o.id), floor = progress(made, o.quantity, now), behind = lateSewing(o, floor);
+  if (behind) red.push(behind);
   const next = o.tna.filter((a) => a.status !== "DONE").sort((a, b) => +a.planned - +b.planned || a.seq - b.seq)[0];
   return { order: o, light: red.length ? "RED" : amber.length ? "AMBER" : "GREEN", reasons: [...red, ...amber], daysLeft, tnaPct: pct(o.tna.filter((a) => a.status === "DONE").length, o.tna.length),
-    materialPct: books.length ? Math.round((books.reduce((a, b) => a + received(b), 0) / books.length) * 100) : null, next: next?.name ?? "", nextDate: next?.planned ?? null, pp: pp ? pretty(pp.status) : "None", costing };
+    materialPct: books.length ? Math.round((books.reduce((a, b) => a + received(b), 0) / books.length) * 100) : null, sewnPct: made.length ? floor.pct("sewn") : null, next: next?.name ?? "", nextDate: next?.planned ?? null, pp: pp ? pretty(pp.status) : "None", costing };
 }
 
 export function control(input: Input, now: Date) {
@@ -66,7 +75,13 @@ export function control(input: Input, now: Date) {
     if (!input.bookings.some((b) => b.orderId === o.id && b.status !== "CANCELLED") && d <= 90) actions.push({ level: d <= 45 ? "HIGH" : "MEDIUM", area: "Material", ref: o.internalNo, text: "No material booking yet", due: null, href: `/bookings/new?orderId=${o.id}` });
     if (!input.sheets.some((s) => s.orderId === o.id || s.styleNo === o.styleNo)) actions.push({ level: "LOW", area: "Costing", ref: o.internalNo, text: "No costing sheet yet", due: null, href: `/costing?orderId=${o.id}&styleNo=${encodeURIComponent(o.styleNo)}` });
   }
+  for (const o of open) {
+    const made = (input.production ?? []).filter((p) => p.orderId === o.id), floor = progress(made, o.quantity, now), behind = lateSewing(o, floor), base = { area: "Production" as const, ref: o.internalNo, href: `/production?orderId=${o.id}` };
+    if (behind) actions.push({ ...base, level: "HIGH", text: behind, due: floor.finish });
+    if (o.status === "IN_PRODUCTION" && floor.total.packed < o.quantity && (!floor.last || diffDays(now, floor.last) >= 3)) actions.push({ ...base, level: "MEDIUM", text: floor.last ? `No production figures for ${days(diffDays(now, floor.last))}` : "In production, but no figures entered yet", due: floor.last });
+  }
   for (const s of input.samples) {
+    if (s.status === "REJECTED" && input.samples.some((x) => x.orderId === s.orderId && x.type === s.type && x.revision > s.revision)) continue;
     const o = s.orderId ? byId.get(s.orderId) : undefined;
     if (s.orderId && (!o || !isOpen(o.status))) continue;
     const ref = o?.internalNo ?? s.styleNo, base = { area: "Sample" as const, ref, href: `/samples/${s.id}` };

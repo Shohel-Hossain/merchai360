@@ -5,7 +5,8 @@ import { requireUser } from "@/lib/auth";
 import { back, guard, message, str } from "@/lib/action";
 import { today, iso, parseDate } from "@/lib/dates";
 import { REOPENED } from "@/lib/tna-facts";
-import { automateOrder } from "@/lib/automation";
+import { automateOrder, describe } from "@/lib/automation";
+import { STAGES } from "@/lib/production";
 import { planImport, type ImportOrder } from "@/lib/order-import";
 import { readSheets } from "@/lib/sheet-file";
 import { guestUpload } from "@/lib/guest-limits";
@@ -93,4 +94,39 @@ export async function runImport(rows: Value[][]): Promise<{ error?: string }> {
     for (const id of ids) { try { await automateOrder(user, id); } catch (e) { console.error(e); } }
   } catch (e) { console.error(e); return { error: (e as { code?: string }).code === "P2002" ? "An order or buyer in this file was just added by someone else. Preview the file again." : message(e) }; }
   return back("/dashboard?tab=orders", `${made} order(s) added, with TNA calendars.`, "notice");
+}
+
+export async function saveProduction(form: FormData) {
+  const user = await requireUser("edit");
+  const orderId = str(form, "orderId", 40), path = `/production?orderId=${encodeURIComponent(orderId)}`;
+  let note = "";
+  await guard(path, async () => {
+    const o = await db.order.findFirst({ where: { id: orderId, orgId: user.orgId }, include: { production: true } }); need(o, "Order not found.");
+    need(!["CANCELLED", "CLOSED"].includes(o!.status), "This order is closed.");
+    const date = parseDate(str(form, "date"), "Date"); need(date, "Pick the date.");
+    need(date! <= today() && date! >= o!.orderDate, "The date must be between the order date and today.");
+    const n = Object.fromEntries([...STAGES, "rejected" as const].map((k) => {
+      const raw = str(form, k, 12) || "0"; need(/^\d{1,7}$/.test(raw), "Quantities must be whole numbers."); return [k, Number(raw)];
+    })) as Record<(typeof STAGES)[number] | "rejected", number>;
+    need(Object.values(n).some((v) => v > 0), "Enter at least one quantity.");
+    // Factories cut a little over the order; far beyond that is almost always a typing mistake.
+    for (const k of STAGES) need(o!.production.reduce((a, p) => a + p[k], 0) + n[k] <= Math.ceil(o!.quantity * 1.15), `Total ${k} would pass the order quantity by more than 15%. Check the figure.`);
+    need(user.role !== "GUEST" || (await db.productionEntry.count({ where: { orgId: user.orgId } })) < 2000, "The guest space is full.");
+    const x = await db.productionEntry.create({ data: { orgId: user.orgId, orderId, date: date!, line: str(form, "line", 40), userName: user.name, ...n } });
+    await audit(user, "production.add", "order", orderId, undefined, { id: x.id, date: iso(date), ...n });
+    const r = await automateOrder(user, orderId);
+    note = `Production saved.${describe(r) ? ` Automatically: ${describe(r)}.` : ""}`;
+  });
+  back(path, note, "notice");
+}
+
+export async function deleteProduction(form: FormData) {
+  const user = await requireUser("edit");
+  const id = str(form, "id", 40), orderId = str(form, "orderId", 40), path = `/production?orderId=${encodeURIComponent(orderId)}`;
+  await guard(path, async () => {
+    const x = await db.productionEntry.findFirst({ where: { id, orderId, orgId: user.orgId } }); need(x, "Entry not found.");
+    await db.productionEntry.delete({ where: { id } });
+    await audit(user, "production.delete", "order", orderId, x);
+  });
+  back(path, "Entry removed. TNA steps already ticked stay as they are; reopen them in the calendar if needed.", "notice");
 }

@@ -11,7 +11,7 @@ import { buildReport, moneyByCurrency } from "@/lib/reports";
 import { control, isOpen, upcoming, type Action } from "@/lib/control";
 import { loadControl } from "@/lib/control-load";
 import { followups } from "@/lib/followups";
-import { catchUp } from "@/lib/automation";
+import { catchUp, describe } from "@/lib/automation";
 import { aiConfigured } from "@/lib/ai/provider";
 import { can } from "@/lib/permissions";
 import { pretty } from "@/lib/resources";
@@ -25,10 +25,10 @@ import { Submit } from "@/components/submit";
 import { quickUpdate } from "../../mod/quick";
 
 const TONE = { RED: "red", AMBER: "amber", GREEN: "green" } as const;
-const AREAS = ["TNA", "Sample", "Material", "Costing", "Shipment", "Tech pack", "Reminder"];
+const AREAS = ["Production", "TNA", "Sample", "Material", "Costing", "Shipment", "Tech pack", "Reminder"];
 const TABS = [["today", "Today"], ["orders", "Orders"], ["followups", "Follow-ups"], ["analytics", "Analytics"]] as const;
 const KIND = { Ship: "border-red-500", Sample: "border-violet-500", Material: "border-amber-500", TNA: "border-indigo-500", Reminder: "border-slate-400" } as const;
-const TILES = [["New order", "/orders/new", "box"], ["Import Excel", "/import-orders", "chart"], ["New sample", "/samples/new", "tee"], ["New booking", "/bookings/new", "spool"], ["Costing", "/costing", "coin"], ["Write email", "/email", "mail"]] as const;
+const TILES = [["New order", "/orders/new", "box"], ["Import Excel", "/import-orders", "chart"], ["New sample", "/samples/new", "tee"], ["New booking", "/bookings/new", "spool"], ["Production", "/production", "calendar"], ["Costing", "/costing", "coin"], ["Write email", "/email", "mail"]] as const;
 const day = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -36,10 +36,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const buyerId = sp.buyerId || "", ownerId = sp.ownerId || "", area = AREAS.includes(sp.area ?? "") ? sp.area! : "";
   const tab = TABS.find(([k]) => k === sp.tab)?.[0] ?? "today";
   const edit = can(u.role, "edit"), settings = u.org.settings as OrgSettings, base = settings.base || "USD";
-  let input = await loadControl(u.orgId, u.id, { buyerId, ownerId });
   // Anything records already prove is brought up to date before the page is drawn.
-  const auto = edit ? await catchUp(u, input) : { calendars: 0, steps: 0 };
-  if (auto.calendars || auto.steps) input = await loadControl(u.orgId, u.id, { buyerId, ownerId });
+  const auto = edit ? await catchUp(u) : null, did = auto ? describe(auto) : "";
+  const input = await loadControl(u.orgId, u.id, { buyerId, ownerId });
   const [buyers, people, suppliers] = await Promise.all([
     db.buyer.findMany({ where: { orgId: u.orgId }, orderBy: { name: "asc" } }),
     db.user.findMany({ where: { orgId: u.orgId, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -59,7 +58,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const quick = (a: Action) => edit && a.quick && <form action={quickUpdate} className="inline"><input type="hidden" name="kind" value={a.quick.kind} /><input type="hidden" name="id" value={a.quick.id} /><input type="hidden" name="ret" value={here} /><Submit>{a.quick.label}</Submit></form>;
 
   return <div className="space-y-5">
-    <Flash notice={sp.notice ?? (auto.calendars || auto.steps ? `Updated automatically: ${auto.calendars} TNA calendar(s) created, ${auto.steps} step(s) ticked.` : undefined)} error={sp.error} />
+    <Flash notice={sp.notice ?? (did ? `Updated automatically: ${did}.` : undefined)} error={sp.error} />
     <header className="desk p-6 md:p-8">
       <div className="relative z-10 flex flex-wrap items-start justify-between gap-6">
         <div className="max-w-2xl"><p className="text-sm text-indigo-200">{day(now)} {now.getUTCFullYear()}, Dhaka</p>
@@ -70,7 +69,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </div>
     </header>
 
-    {edit && <nav aria-label="Quick actions" className="grid grid-cols-3 gap-3 lg:grid-cols-6">{TILES.map(([l, h, icon]) => <Link key={h} href={h} className="tile card flex flex-col items-center gap-1 p-3 text-center text-sm font-medium hover:border-accent"><Icon3D name={icon} size={46} />{l}</Link>)}</nav>}
+    {edit && <nav aria-label="Quick actions" className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-7">{TILES.map(([l, h, icon]) => <Link key={h} href={h} className="tile card flex flex-col items-center gap-1 p-3 text-center text-sm font-medium hover:border-accent"><Icon3D name={icon} size={46} />{l}</Link>)}</nav>}
 
     <div className="flex flex-wrap items-center justify-between gap-3"><Live at={new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka" })} />
       <form className="flex flex-wrap gap-2"><input type="hidden" name="tab" value={tab} /><select className="input w-40" name="buyerId" aria-label="Buyer filter" defaultValue={buyerId} key={`b${buyerId}`}><option value="">All buyers</option>{buyers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
@@ -121,7 +120,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{c.orders.slice(0, 50).map((h) => <article key={h.order.id} className={`card min-w-0 border-l-4 p-4 ${h.light === "RED" ? "border-l-red-500" : h.light === "AMBER" ? "border-l-amber-400" : "border-l-emerald-500"}`}>
           <div className="flex items-start justify-between gap-3"><div className="min-w-0"><Link href={`/orders/${h.order.id}`} className="display text-lg font-semibold text-accent">{h.order.internalNo}</Link><p className="truncate text-sm text-slate-600">{h.order.buyer.name}, {h.order.styleNo}, {h.order.quantity.toLocaleString("en-US")} pcs</p></div>
             <div className="text-right"><Badge tone={TONE[h.light]}>{h.light}</Badge><p className={`display mt-1 whitespace-nowrap text-sm font-semibold ${h.daysLeft < 0 ? "text-red-700" : ""}`}>{h.daysLeft < 0 ? `${-h.daysLeft} days late` : `${h.daysLeft} days to ship`}</p></div></div>
-          <div className="mt-3 grid grid-cols-2 gap-3 text-xs">{([["TNA done", h.tnaPct], ["Material received", h.materialPct]] as const).map(([l, v]) => <div key={l}><div className="flex justify-between"><span className="text-slate-500">{l}</span><b>{v == null ? "No data" : `${v}%`}</b></div><div className="mt-1 h-1.5 rounded bg-slate-100"><div className="h-1.5 rounded bg-accent" style={{ width: `${v ?? 0}%` }} /></div></div>)}</div>
+          <div className="mt-3 grid grid-cols-3 gap-3 text-xs">{([["TNA done", h.tnaPct], ["Material in", h.materialPct], ["Sewn", h.sewnPct]] as const).map(([l, v]) => <div key={l}><div className="flex justify-between"><span className="text-slate-500">{l}</span><b>{v == null ? "—" : `${v}%`}</b></div><div className="mt-1 h-1.5 rounded bg-slate-100"><div className="h-1.5 rounded bg-accent" style={{ width: `${Math.min(100, v ?? 0)}%` }} /></div></div>)}</div>
           <p className="mt-2 text-xs text-slate-600">Ship date {iso(h.order.shipmentDate)}. PP sample: {h.pp.toLowerCase()}. Costing: {h.costing.toLowerCase()}.</p>
           {h.next && <p className="mt-1 text-sm">Next: <Link className="font-medium underline underline-offset-2" href={`/tna/${h.order.id}`}>{h.next}</Link> <span className="text-slate-500">{iso(h.nextDate)}</span></p>}
           {h.reasons.length > 0 && <p className="mt-1 text-xs text-slate-600">{h.reasons.slice(0, 3).join(". ")}{h.reasons.length > 3 && ` (+${h.reasons.length - 3} more)`}</p>}</article>)}</div>
@@ -152,7 +151,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <section className="card min-w-0 p-3"><h2 className="display font-semibold">Orders by status</h2><Bars data={input.orders.length ? pipeline : []} name="orders" /></section>
       </div>
       <section className="space-y-2"><h2 className="display text-lg font-semibold">Order profitability</h2><Table head={["Order", "Style", "Unit price", "Currency", "Profit / pc", "Total profit", "Margin %", "Basis"]} empty="No orders.">{profit![0].rows.slice(0, 12).map((r, i) => <tr key={i}>{[0, 1, 3, 4, 6, 7, 8, 9].map((x) => <td key={x}>{r[x] ?? "—"}</td>)}</tr>)}</Table></section>
-      <p className="max-w-3xl text-xs text-slate-500">TNA steps tick from your records. A step ticked without a recorded date shows the day it was detected and is left out of the on-time rate. A step you reopen is left to you.</p>
+      <p className="max-w-3xl text-xs text-slate-500">Automation rules can be switched on or off in Settings. TNA steps tick from your records. A step ticked without a recorded date shows the day it was detected and is left out of the on-time rate. A step you reopen is left to you.</p>
     </div>;
   }
 }

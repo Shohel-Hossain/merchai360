@@ -6,16 +6,17 @@ import type { Input } from "./control";
 export async function loadControl(orgId: string, userId: string, f: { buyerId?: string; ownerId?: string } = {}) {
   const orderWhere = { ...(f.buyerId ? { buyerId: f.buyerId } : {}), ...(f.ownerId ? { merchandiserId: f.ownerId } : {}) };
   const scoped = Object.keys(orderWhere).length > 0;
-  const [orders, samples, bookings, sheets, packs, reminders] = await Promise.all([
+  const [orders, samples, bookings, sheets, packs, reminders, production] = await Promise.all([
     db.order.findMany({ where: { orgId, ...orderWhere }, include: { buyer: true, tna: true }, orderBy: { shipmentDate: "asc" } }),
     db.sample.findMany({ where: { orgId, ...(scoped ? { order: orderWhere } : {}) } }),
     db.booking.findMany({ where: { orgId, ...(scoped ? { order: orderWhere } : {}) } }),
     db.costSheet.findMany({ where: { orgId }, select: { id: true, orderId: true, styleNo: true, versions: { select: { versionNo: true, status: true } } } }),
     db.techPackVersion.findMany({ where: { status: "REVIEW", techPack: { orgId } }, select: { id: true, versionNo: true, techPack: { select: { styleNumber: true } } } }),
-    db.reminder.findMany({ where: { orgId, userId, done: false, due: { lte: new Date(today().getTime() + 3 * 86400000) } } }),
+    db.reminder.findMany({ where: { orgId, userId, done: false, due: { lte: new Date(today().getTime() + 14 * 86400000) } } }),
+    db.productionEntry.findMany({ where: { orgId, ...(scoped ? { order: orderWhere } : {}) } }),
   ]);
   // With a buyer or merchandiser filter, style-level records that cannot be attributed are left out.
   const ids = new Set(orders.map((o) => o.id));
-  const input: Input = { orders, samples, bookings, reminders, sheets: scoped ? sheets.filter((s) => s.orderId && ids.has(s.orderId)) : sheets, packs: scoped ? [] : packs.map((p) => ({ id: p.id, versionNo: p.versionNo, styleNo: p.techPack.styleNumber })) };
+  const input: Input = { orders, samples, bookings, reminders, production, sheets: scoped ? sheets.filter((s) => s.orderId && ids.has(s.orderId)) : sheets, packs: scoped ? [] : packs.map((p) => ({ id: p.id, versionNo: p.versionNo, styleNo: p.techPack.styleNumber })) };
   return input;
 }
