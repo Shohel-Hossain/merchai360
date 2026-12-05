@@ -19,7 +19,8 @@ import { dependents, generate, parseTemplate, STANDARD_TNA, type TemplateRow } f
 import { detectType, maxUploadBytes, safeName } from "@/lib/files";
 import { askAi, type Msg } from "@/lib/ai/text";
 import { guestUpload } from "@/lib/guest-limits";
-import { automateAll, automateOrder } from "@/lib/automation";
+import { REOPENED } from "@/lib/tna-facts";
+import { automateOrder } from "@/lib/automation";
 import { control } from "@/lib/control";
 import { loadControl } from "@/lib/control-load";
 import { EMAIL_ACTIONS, type EmailAction } from "@/lib/emails";
@@ -77,15 +78,6 @@ export async function saveRecord(form: FormData) {
 }
 
 const automationNote = (r: { calendars: number; steps: number }) => `${r.calendars ? " TNA calendar created." : ""}${r.steps ? ` ${r.steps} TNA step(s) ticked automatically.` : ""}`;
-
-export async function runAutomation() {
-  const user = await requireUser("edit"); let note = "";
-  await guard("/dashboard", async () => {
-    const t = await automateAll(user);
-    note = `Checked ${t.orders} orders: ${t.calendars} TNA calendar(s) created, ${t.steps} step(s) ticked.`;
-  });
-  back("/dashboard", note, "notice");
-}
 
 /** A draft summary of the dashboard flags. It reads records and changes nothing. */
 export async function dailyBrief(lang: "en" | "bn", buyerId: string, ownerId: string): Promise<{ text?: string; error?: string }> {
@@ -161,6 +153,7 @@ export async function generateTna(form: FormData) {
       db.tnaActivity.createMany({ data: generate(rows, o!.shipmentDate).map((a) => ({ ...a, orgId: user.orgId, orderId, ownerId: o!.merchandiserId })) }),
     ]);
     await audit(user, "tna.generate", "order", orderId, o!.tna.length ? o!.tna : undefined, { template: t?.name ?? "Standard", shipment: iso(o!.shipmentDate) });
+    await automateOrder(user, orderId);
   });
 }
 
@@ -182,9 +175,14 @@ export async function saveActivity(form: FormData) {
     const ownerId = str(form, "ownerId", 40) || null;
     if (ownerId) need(await db.user.findFirst({ where: { id: ownerId, orgId: user.orgId } }), "Person not found.");
     const delta = diffDays(planned!, a!.planned);
-    await db.tnaActivity.update({ where: { id: a!.id }, data: { planned: planned!, actual, status, ownerId, notes: str(form, "notes", 500) } });
+    let notes = str(form, "notes", 500);
+    if (a!.status === "DONE" && status !== "DONE" && !notes.includes(REOPENED)) notes = [REOPENED, notes].filter(Boolean).join(". ").slice(0, 500);
+    if (status === "DONE") notes = notes.replace(new RegExp(`${REOPENED}(\\. )?`), "");
+    await db.tnaActivity.update({ where: { id: a!.id }, data: { planned: planned!, actual, status, ownerId, notes } });
     if (delta && form.get("shift") === "on") for (const d of all.filter((x) => dependents(a!.seq, all).includes(x.seq) && x.status !== "DONE")) await db.tnaActivity.update({ where: { id: d.id }, data: { planned: addDays(d.planned, delta) } });
     await audit(user, "tna.update", "order", orderId, a, { name: a!.name, planned: iso(planned), actual: iso(actual), status, shiftedBy: form.get("shift") === "on" ? delta : 0 });
+    // Finishing a step may release later steps that records already prove.
+    if (status === "DONE" && a!.status !== "DONE") await automateOrder(user, orderId);
   });
 }
 

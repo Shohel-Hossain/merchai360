@@ -10,8 +10,8 @@ export type COrder = {
   shipmentDate: Date; shippedDate: D; merchandiserId: string | null; buyerId: string; buyer: { name: string };
   tna: { seq: number; name: string; planned: Date; actual: D; dependsOn: number | null; status: string; notes?: string | null }[];
 };
-export type CSample = { id: string; orderId: string | null; styleNo: string; type: string; status: string; requiredDate: D; submittedDate: D; revision: number };
-export type CBooking = { id: string; orderId: string; item: string; materialType: string; status: string; requiredQty: { toString(): string }; receivedQty: { toString(): string }; unit: string; expectedDate: D };
+export type CSample = { id: string; orderId: string | null; styleNo: string; type: string; status: string; requiredDate: D; submittedDate: D; decisionDate?: D; revision: number };
+export type CBooking = { id: string; orderId: string; item: string; materialType: string; status: string; requiredQty: { toString(): string }; receivedQty: { toString(): string }; unit: string; expectedDate: D; bookingDate?: D };
 export type CSheet = { id: string; orderId: string | null; styleNo: string; versions: { versionNo: number; status: string }[] };
 export type Input = { orders: COrder[]; samples: CSample[]; bookings: CBooking[]; sheets: CSheet[]; packs: { id: string; styleNo: string; versionNo: number }[]; reminders: { id: string; title: string; due: Date }[] };
 

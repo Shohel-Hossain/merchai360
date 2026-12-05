@@ -21,6 +21,7 @@ describe("TNA automation", () => {
     expect(names(facts({ bookings }))).toEqual([]);
   });
   it("waits until every matching booking is booked", () => expect(names(facts({ status: "CONFIRMED", bookings: [{ materialType: "YARN", status: "BOOKED", bookingDate: null }, { materialType: "YARN", status: "REQUISITION", bookingDate: null }] }))).toEqual(["Order confirmation"]));
+  it("leaves a step that a person reopened", () => expect(completable([{ seq: 1, name: "Order confirmation", dependsOn: null, status: "PENDING", notes: "Reopened manually" }], facts({ status: "CONFIRMED" }), now)).toEqual([]));
   it("reads sample steps in custom templates", () => {
     const s = [{ seq: 1, name: "PP sample approval", dependsOn: null, status: "PENDING" }];
     expect(completable(s, facts({ samples: [{ type: "PP", status: "SUBMITTED", submittedDate: now, decisionDate: null }] }), now)).toEqual([]);

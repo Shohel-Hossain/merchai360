@@ -15,8 +15,7 @@ import { Badge, Flash, Table } from "@/components/ui";
 import { Bars } from "@/components/charts";
 import { Live } from "@/components/live";
 import { Briefing } from "@/components/briefing";
-import { Submit } from "@/components/submit";
-import { runAutomation } from "../../mod/actions";
+import { catchUp } from "@/lib/automation";
 
 const TONE = { RED: "red", AMBER: "amber", GREEN: "green" } as const;
 const AREAS = ["TNA", "Sample", "Material", "Costing", "Shipment", "Tech pack", "Reminder"];
@@ -25,11 +24,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const u = await requireUser(), now = today(), sp = await searchParams;
   const buyerId = sp.buyerId || "", ownerId = sp.ownerId || "", area = AREAS.includes(sp.area ?? "") ? sp.area! : "";
   const settings = u.org.settings as OrgSettings, base = settings.base || "USD";
-  const [input, buyers, people, profit] = await Promise.all([
+  const edit = can(u.role, "edit");
+  let [input, buyers, people, profit] = await Promise.all([
     loadControl(u.orgId, u.id, { buyerId, ownerId }), db.buyer.findMany({ where: { orgId: u.orgId }, orderBy: { name: "asc" } }),
     db.user.findMany({ where: { orgId: u.orgId, active: true }, select: { id: true, name: true } }), buildReport("profitability", u.orgId, { buyerId }),
   ]);
-  const c = control(input, now), k = c.kpi, edit = can(u.role, "edit");
+  // Anything records already prove is brought up to date before the page is drawn.
+  const auto = edit ? await catchUp(u, input) : { calendars: 0, steps: 0 };
+  if (auto.calendars || auto.steps) input = await loadControl(u.orgId, u.id, { buyerId, ownerId });
+  const c = control(input, now), k = c.kpi;
   const open = input.orders.filter((o) => isOpen(o.status)), live = input.orders.filter((o) => o.status !== "CANCELLED");
   const percent = (v: number | null) => (v == null ? "—" : `${v}%`);
   const link = (p: Record<string, string>) => `/dashboard?${new URLSearchParams(Object.entries({ buyerId, ownerId, area, ...p }).filter(([, v]) => v))}`;
@@ -59,11 +62,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">Merchandising control room</h1><p className="text-sm text-slate-500">{iso(now)}, Bangladesh time</p></div><Live at={at} /></div>
-    <Flash notice={sp.notice} error={sp.error} />
+    <Flash notice={sp.notice ?? (auto.calendars || auto.steps ? `Updated automatically: ${auto.calendars} TNA calendar(s) created, ${auto.steps} step(s) ticked.` : undefined)} error={sp.error} />
     <div className="flex flex-wrap items-center justify-between gap-2">
       <form className="flex flex-wrap gap-2"><select className="input w-44" name="buyerId" aria-label="Buyer filter" defaultValue={buyerId}><option value="">All buyers</option>{buyers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
         <select className="input w-44" name="ownerId" aria-label="Merchandiser filter" defaultValue={ownerId}><option value="">All merchandisers</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select><button className="btn">Filter</button></form>
-      <div className="flex flex-wrap gap-2">{edit && <form action={runAutomation}><Submit>Run automation now</Submit></form>}{edit && <Link className="btn" href="/orders/new">New order</Link>}<a className="btn" href="/api/report/daily-actions?format=xlsx">Action list (Excel)</a></div>
+      <div className="flex flex-wrap gap-2">{edit && <Link className="btn-primary" href="/orders/new">New order</Link>}<a className="btn" href="/api/report/daily-actions?format=xlsx">Action list (Excel)</a></div>
     </div>
 
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{top.map(([l, n, s, h, tone]) => <Link key={l} href={h} className={`card border-l-4 p-4 hover:border-accent ${tone || "border-l-indigo-500"}`}><div className="text-sm text-slate-500">{l}</div><div className="mt-1 break-words text-2xl font-semibold">{n}</div><div className="text-xs text-slate-500">{s}</div></Link>)}</div>
@@ -105,6 +108,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
     <section className="space-y-2"><h2 className="text-lg font-semibold">Order profitability</h2><Table head={["Order", "Style", "Unit price", "Currency", "Profit / pc", "Total profit", "Margin %", "Basis"]} empty="No orders.">{profit![0].rows.slice(0, 8).map((r, i) => <tr key={i}>{[0, 1, 3, 4, 6, 7, 8, 9].map((x) => <td key={x}>{r[x] ?? "—"}</td>)}</tr>)}</Table></section>
 
-    <p className="text-xs text-slate-500">Automatic: a new order gets its TNA calendar (the buyer&apos;s template if there is one). Confirming an order, booking or receiving materials, submitting or approving samples and shipping tick the matching TNA steps. A step ticked without a recorded date shows the day it was detected and is left out of the on-time rate. Nothing is approved or emailed automatically.</p>
+    <p className="text-xs text-slate-500">Automatic: a new order gets its TNA calendar (the buyer&apos;s template if there is one). Confirming an order, booking or receiving materials, submitting or approving samples and shipping tick the matching TNA steps. A step you reopen is left to you. A step ticked without a recorded date shows the day it was detected and is left out of the on-time rate. Nothing is approved or emailed automatically.</p>
   </div>;
 }

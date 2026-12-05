@@ -6,7 +6,9 @@ export type Facts = {
   samples: { type: string; status: string; submittedDate: Date | null; decisionDate: Date | null }[];
   bookings: { materialType: string; status: string; bookingDate: Date | null }[];
 };
-export type Step = { seq: number; name: string; dependsOn: number | null; status: string };
+export type Step = { seq: number; name: string; dependsOn: number | null; status: string; notes?: string | null };
+/** Marks a step a person reopened: automation leaves it to them from then on. */
+export const REOPENED = "Reopened manually";
 export type Done = { seq: number; date: Date; recorded: boolean; because: string };
 /** Marks a tick whose real finishing date is unknown, so it is left out of on-time rates. */
 export const UNDATED = "finishing date not recorded";
@@ -34,13 +36,13 @@ export function evidence(name: string, f: Facts, now: Date): Omit<Done, "seq"> |
   return s ? { ...dated([approval ? s.decisionDate : s.submittedDate], now), because: `the ${m[1]} sample is ${approval ? "approved" : "submitted"}` } : null;
 }
 
-/** Steps that can be ticked now. A step is only ticked when the step it depends on is done too. Nothing is ever un-ticked. */
+/** Steps that can be ticked now. A step is only ticked when the step it depends on is done too. Nothing is ever un-ticked, and reopened steps are left alone. */
 export function completable(steps: Step[], f: Facts, now: Date): Done[] {
   const done = new Set(steps.filter((s) => s.status === "DONE").map((s) => s.seq)), out: Done[] = [];
   for (let again = true; again; ) {
     again = false;
     for (const s of steps) {
-      if (done.has(s.seq) || (s.dependsOn != null && steps.some((x) => x.seq === s.dependsOn) && !done.has(s.dependsOn))) continue;
+      if (done.has(s.seq) || s.notes?.includes(REOPENED) || (s.dependsOn != null && steps.some((x) => x.seq === s.dependsOn) && !done.has(s.dependsOn))) continue;
       const e = evidence(s.name, f, now);
       if (e) { done.add(s.seq); out.push({ seq: s.seq, ...e }); again = true; }
     }
