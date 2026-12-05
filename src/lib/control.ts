@@ -1,0 +1,110 @@
+/** Merchandising control tower: pure rules, so every flag on the dashboard can be explained and tested. */
+import { addDays, diffDays, iso } from "./dates";
+import { riskOf } from "./tna";
+import { UNDATED } from "./tna-facts";
+import { pretty } from "./resources";
+
+type D = Date | null;
+export type COrder = {
+  id: string; internalNo: string; buyerPo: string; styleNo: string; status: string; quantity: number; currency: string; unitPrice: { toString(): string };
+  shipmentDate: Date; shippedDate: D; merchandiserId: string | null; buyerId: string; buyer: { name: string };
+  tna: { seq: number; name: string; planned: Date; actual: D; dependsOn: number | null; status: string; notes?: string | null }[];
+};
+export type CSample = { id: string; orderId: string | null; styleNo: string; type: string; status: string; requiredDate: D; submittedDate: D; revision: number };
+export type CBooking = { id: string; orderId: string; item: string; materialType: string; status: string; requiredQty: { toString(): string }; receivedQty: { toString(): string }; unit: string; expectedDate: D };
+export type CSheet = { id: string; orderId: string | null; styleNo: string; versions: { versionNo: number; status: string }[] };
+export type Input = { orders: COrder[]; samples: CSample[]; bookings: CBooking[]; sheets: CSheet[]; packs: { id: string; styleNo: string; versionNo: number }[]; reminders: { id: string; title: string; due: Date }[] };
+
+export type Level = "HIGH" | "MEDIUM" | "LOW";
+export type Action = { level: Level; area: "TNA" | "Sample" | "Material" | "Costing" | "Shipment" | "Tech pack" | "Reminder"; ref: string; text: string; due: D; href: string; email?: string };
+export type Health = { order: COrder; light: "RED" | "AMBER" | "GREEN"; reasons: string[]; daysLeft: number; tnaPct: number | null; materialPct: number | null; next: string; nextDate: D; pp: string; costing: string };
+
+export const isOpen = (s: string) => ["NEW", "CONFIRMED", "IN_PRODUCTION"].includes(s);
+const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
+const received = (b: CBooking) => { const need = Number(b.requiredQty.toString()); return need > 0 ? Math.min(1, Number(b.receivedQty.toString()) / need) : b.status === "IN_HOUSE" ? 1 : 0; };
+const mail = (template: string, orderId: string, sample?: string) => `/email?template=${template}&orderId=${orderId}${sample ? `&sample=${sample}` : ""}`;
+
+export function health(o: COrder, input: Input, now: Date): Health {
+  const daysLeft = diffDays(o.shipmentDate, now);
+  const samples = input.samples.filter((s) => s.orderId === o.id), books = input.bookings.filter((b) => b.orderId === o.id && b.status !== "CANCELLED");
+  const fabric = books.filter((b) => b.materialType === "FABRIC" || b.materialType === "YARN");
+  const risks = o.tna.map((a) => ({ a, ...riskOf(a, o.tna, now) }));
+  const overdue = risks.filter((r) => r.risk === "OVERDUE"), worst = Math.max(0, ...overdue.map((r) => diffDays(now, r.a.planned)));
+  const pp = samples.filter((s) => s.type === "PP").sort((a, b) => b.revision - a.revision)[0];
+  const sheet = input.sheets.find((s) => s.orderId === o.id) ?? input.sheets.find((s) => s.styleNo === o.styleNo);
+  const costing = !sheet ? "Not started" : sheet.versions.some((v) => v.status === "APPROVED") ? "Approved" : sheet.versions.some((v) => v.status === "SUBMITTED") ? "Awaiting approval" : "Draft";
+  const red: string[] = [], amber: string[] = [];
+  if (daysLeft < 0) red.push(`Shipment date passed ${days(-daysLeft)} ago`);
+  if (overdue.length) (worst > 7 || overdue.length >= 3 ? red : amber).push(`${overdue.length} TNA step(s) overdue, oldest ${days(worst)}`);
+  if (daysLeft >= 0 && daysLeft <= 30 && (!fabric.length || fabric.some((b) => received(b) < 1))) red.push(fabric.length ? "Fabric not fully in-house with 30 days or less to ship" : "No fabric or yarn booking with 30 days or less to ship");
+  else if (daysLeft <= 75 && !fabric.length) amber.push("No fabric or yarn booking yet");
+  if (pp?.status === "REJECTED") red.push("PP sample rejected");
+  else if (daysLeft >= 0 && daysLeft <= 45 && pp?.status !== "APPROVED") amber.push("PP sample not approved");
+  const late = books.filter((b) => b.expectedDate && b.expectedDate < now && b.status !== "IN_HOUSE");
+  if (late.length) amber.push(`${late.length} material delivery(ies) late`);
+  if (!o.tna.length) amber.push("No TNA calendar");
+  if (risks.some((r) => r.risk === "AT_RISK") && !overdue.length) amber.push("A TNA step is at risk");
+  if (costing !== "Approved") amber.push(`Costing: ${costing.toLowerCase()}`);
+  const next = o.tna.filter((a) => a.status !== "DONE").sort((a, b) => +a.planned - +b.planned || a.seq - b.seq)[0];
+  return { order: o, light: red.length ? "RED" : amber.length ? "AMBER" : "GREEN", reasons: [...red, ...amber], daysLeft, tnaPct: pct(o.tna.filter((a) => a.status === "DONE").length, o.tna.length),
+    materialPct: books.length ? Math.round((books.reduce((a, b) => a + received(b), 0) / books.length) * 100) : null, next: next?.name ?? "", nextDate: next?.planned ?? null, pp: pp ? pretty(pp.status) : "None", costing };
+}
+
+export function control(input: Input, now: Date) {
+  const open = input.orders.filter((o) => isOpen(o.status)), byId = new Map(input.orders.map((o) => [o.id, o]));
+  const rank = { RED: 0, AMBER: 1, GREEN: 2 };
+  const orders = open.map((o) => health(o, input, now)).sort((a, b) => rank[a.light] - rank[b.light] || a.daysLeft - b.daysLeft);
+  const actions: Action[] = [];
+  for (const o of open) {
+    for (const a of o.tna) {
+      const r = riskOf(a, o.tna, now);
+      if (r.risk === "OVERDUE" || r.risk === "DUE_SOON" || (r.risk === "AT_RISK" && a.planned <= addDays(now, 14))) actions.push({ level: r.risk === "OVERDUE" ? "HIGH" : r.risk === "AT_RISK" ? "MEDIUM" : "LOW", area: "TNA", ref: o.internalNo, text: `${a.name}: ${r.why.toLowerCase()}`, due: a.planned, href: `/tna/${o.id}`, email: r.risk === "OVERDUE" && diffDays(o.shipmentDate, now) <= 45 ? mail("delay", o.id) : undefined });
+    }
+    const d = diffDays(o.shipmentDate, now);
+    if (d <= 14) actions.push({ level: d < 0 ? "HIGH" : "MEDIUM", area: "Shipment", ref: o.internalNo, text: d < 0 ? `Shipment date passed ${days(-d)} ago` : `Ships in ${days(d)}`, due: o.shipmentDate, href: `/orders/${o.id}`, email: mail(d < 0 ? "extension" : "shipment", o.id) });
+    if (!input.bookings.some((b) => b.orderId === o.id && b.status !== "CANCELLED") && d <= 90) actions.push({ level: d <= 45 ? "HIGH" : "MEDIUM", area: "Material", ref: o.internalNo, text: "No material booking yet", due: null, href: `/bookings/new?orderId=${o.id}` });
+    if (!input.sheets.some((s) => s.orderId === o.id || s.styleNo === o.styleNo)) actions.push({ level: "LOW", area: "Costing", ref: o.internalNo, text: "No costing sheet yet", due: null, href: `/costing?orderId=${o.id}&styleNo=${encodeURIComponent(o.styleNo)}` });
+  }
+  for (const s of input.samples) {
+    const o = s.orderId ? byId.get(s.orderId) : undefined;
+    if (s.orderId && (!o || !isOpen(o.status))) continue;
+    const ref = o?.internalNo ?? s.styleNo, base = { area: "Sample" as const, ref, href: `/samples/${s.id}` };
+    if (["REQUESTED", "IN_PROGRESS"].includes(s.status) && s.requiredDate && s.requiredDate <= addDays(now, 5)) actions.push({ ...base, level: s.requiredDate < now ? "HIGH" : "MEDIUM", text: `${pretty(s.type)} sample ${s.requiredDate < now ? "overdue" : "due soon"}`, due: s.requiredDate });
+    if (s.status === "REJECTED") actions.push({ ...base, level: "HIGH", text: `${pretty(s.type)} sample rejected: resubmit`, due: s.requiredDate });
+    if (s.status === "SUBMITTED") { const w = s.submittedDate ? diffDays(now, s.submittedDate) : 0; if (w >= 4) actions.push({ ...base, level: w >= 10 ? "HIGH" : "MEDIUM", text: `${pretty(s.type)} sample waiting ${days(w)} for buyer approval`, due: s.submittedDate, email: o ? mail("sample-followup", o.id, s.type) : undefined }); }
+  }
+  for (const b of input.bookings) {
+    const o = byId.get(b.orderId);
+    if (!o || !isOpen(o.status) || ["IN_HOUSE", "CANCELLED"].includes(b.status)) continue;
+    if (b.expectedDate && b.expectedDate < now) actions.push({ level: "HIGH", area: "Material", ref: o.internalNo, text: `${b.item}: delivery ${days(diffDays(now, b.expectedDate))} late`, due: b.expectedDate, href: `/bookings/${b.id}` });
+    else if (b.status === "REQUISITION") actions.push({ level: "MEDIUM", area: "Material", ref: o.internalNo, text: `${b.item}: requisition not yet booked`, due: b.expectedDate, href: `/bookings/${b.id}` });
+  }
+  for (const s of input.sheets) for (const v of s.versions) if (v.status === "SUBMITTED") actions.push({ level: "MEDIUM", area: "Costing", ref: s.styleNo, text: `Version ${v.versionNo} waiting for approval`, due: null, href: `/costing/${s.id}?v=${v.versionNo}` });
+  for (const p of input.packs) actions.push({ level: "LOW", area: "Tech pack", ref: p.styleNo, text: `Version ${p.versionNo} waiting for review`, due: null, href: `/versions/${p.id}` });
+  for (const r of input.reminders) if (r.due <= addDays(now, 3)) actions.push({ level: r.due < now ? "HIGH" : "MEDIUM", area: "Reminder", ref: "", text: r.title, due: r.due, href: "/notifications" });
+  const lr = { HIGH: 0, MEDIUM: 1, LOW: 2 };
+  actions.sort((a, b) => lr[a.level] - lr[b.level] || +(a.due ?? addDays(now, 999)) - +(b.due ?? addDays(now, 999)));
+
+  const done = input.orders.flatMap((o) => o.tna).filter((a) => a.status === "DONE" && a.actual && !a.notes?.includes(UNDATED));
+  const shipped = input.orders.filter((o) => o.shippedDate);
+  const decided = input.samples.filter((s) => s.status === "APPROVED" || s.status === "REJECTED");
+  const openBooks = input.bookings.filter((b) => b.status !== "CANCELLED" && open.some((o) => o.id === b.orderId));
+  const kpi = {
+    openOrders: open.length, openPieces: open.reduce((a, o) => a + o.quantity, 0),
+    ship30: open.filter((o) => diffDays(o.shipmentDate, now) <= 30).length,
+    red: orders.filter((o) => o.light === "RED").length, amber: orders.filter((o) => o.light === "AMBER").length, green: orders.filter((o) => o.light === "GREEN").length,
+    overdue: open.reduce((a, o) => a + o.tna.filter((t) => t.status !== "DONE" && t.planned < now).length, 0),
+    tnaOnTime: pct(done.filter((a) => a.actual! <= a.planned).length, done.length),
+    shipOnTime: pct(shipped.filter((o) => o.shippedDate! <= o.shipmentDate).length, shipped.length),
+    sampleFirstPass: pct(decided.filter((s) => s.status === "APPROVED" && s.revision === 1).length, decided.length),
+    materialIn: openBooks.length ? Math.round((openBooks.reduce((a, b) => a + received(b), 0) / openBooks.length) * 100) : null,
+    awaitingBuyer: input.samples.filter((s) => s.status === "SUBMITTED").length,
+    awaitingApproval: input.sheets.reduce((a, s) => a + s.versions.filter((v) => v.status === "SUBMITTED").length, 0),
+    packsInReview: input.packs.length,
+  };
+  // Pieces leaving in each of the next 12 weeks; anything already late is collected in the first bar.
+  const weeks = Array.from({ length: 12 }, (_, i) => ({ label: iso(addDays(now, i * 7)).slice(5), value: 0 }));
+  for (const o of open) { const w = Math.max(0, Math.floor(diffDays(o.shipmentDate, now) / 7)); if (w < 12) weeks[w].value += o.quantity; }
+  return { orders, actions, kpi, weeks };
+}

@@ -5,13 +5,15 @@ import { diffDays, iso, today } from "./dates";
 import { orderValue } from "./order";
 import { computeCost, SUMMARY_ROWS, type CostData, type CostResult } from "./costing";
 import { riskOf } from "./tna";
+import { control } from "./control";
+import { loadControl } from "./control-load";
 import { calcBom } from "./bom";
 import { pretty } from "./resources";
 import type { Section } from "./export/table";
 
 export const REPORTS: Record<string, string> = {
   "order-status": "Order status", "buyer-performance": "Buyer performance", "style-costing": "Style-wise costing", "cost-variance": "Cost variance", profitability: "Profitability",
-  "fabric-consumption": "Fabric consumption", materials: "Material requirements", shipment: "Shipment performance", productivity: "Merchandiser productivity", approvals: "Pending approvals",
+  "daily-actions": "Daily action list", "fabric-consumption": "Fabric consumption", materials: "Material requirements", shipment: "Shipment performance", productivity: "Merchandiser productivity", approvals: "Pending approvals",
 };
 export type Filter = { buyerId?: string; from?: string; to?: string };
 
@@ -35,6 +37,11 @@ export async function buildReport(key: string, orgId: string, f: Filter = {}): P
   if (!name) return null;
   const S = (columns: string[], rows: Section["rows"]): Section[] => [{ name, columns, rows }];
   const now = today();
+  if (key === "daily-actions") {
+    const c = control(await loadControl(orgId, "", { buyerId: f.buyerId }), now);
+    return [{ name, columns: ["Priority", "Area", "Order / style", "Action", "Date"], rows: c.actions.map((a) => [a.level, a.area, a.ref, a.text, iso(a.due)]) },
+      { name: "Order health", columns: ["Health", "Order", "Buyer", "Style", "Quantity", "Shipment", "Days left", "TNA %", "Material %", "PP sample", "Costing", "Next step", "Reasons"], rows: c.orders.map((h) => [h.light, h.order.internalNo, h.order.buyer.name, h.order.styleNo, h.order.quantity, iso(h.order.shipmentDate), h.daysLeft, h.tnaPct, h.materialPct, h.pp, h.costing, h.next, h.reasons.join(". ")]) }];
+  }
   if (key === "order-status") return S(["Order", "Buyer", "PO", "Style", "Quantity", "Unit price", "Value", "Currency", "Shipment", "Status", "Overdue TNA"],
     (await orders(orgId, f)).map((o) => [o.internalNo, o.buyer.name, o.buyerPo, o.styleNo, o.quantity, o.unitPrice.toString(), orderValue(o.quantity, o.unitPrice).toFixed(2), o.currency, iso(o.shipmentDate), pretty(o.status), o.tna.filter((a) => a.status !== "DONE" && a.planned < now).length]));
   if (key === "buyer-performance") {

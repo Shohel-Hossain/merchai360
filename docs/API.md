@@ -6,7 +6,7 @@ All routes need the session cookie and are limited to the signed-in user's organ
 | GET | `/api/versions/{id}/export?format=xlsx|pdf` | Export file |
 | GET | `/api/versions/{id}/file` | Original upload |
 | GET | `/api/versions/{id}/status` | `{ status }`: UPLOADED, EXTRACTING, REVIEW, FAILED, APPROVED |
-| GET | `/api/report/{key}?format=xlsx|pdf&buyerId=&from=&to=` | Report: order-status, buyer-performance, style-costing, cost-variance, profitability, fabric-consumption, materials, shipment, productivity, approvals |
+| GET | `/api/report/{key}?format=xlsx|pdf&buyerId=&from=&to=` | Report: order-status, buyer-performance, style-costing, cost-variance, profitability, daily-actions, fabric-consumption, materials, shipment, productivity, approvals |
 | GET | `/api/report/order?id={orderId}&format=xlsx|pdf` | Order summary |
 | GET | `/api/costing/{id}?format=xlsx|pdf` | Costing export |
 | GET | `/api/calc/{id}?format=xlsx|pdf` | Saved calculation |

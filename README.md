@@ -5,7 +5,8 @@ AI workspace for garments merchandising: costing, consumption, tech pack analysi
 | Menu | What it does |
 |---|---|
 | Home page | Public introduction with logo and 3D illustrations, always shown first at `/`; the dashboard is at `/dashboard` |
-| Dashboard | Order, approval, booking and TNA counts, charts, shipments, profitability from saved costings, alerts; buyer filter |
+| Dashboard | Live control room (refreshes every minute): order health (red/amber/green with reasons), today's actions with draft-email links, KPIs, order tracker, 12-week shipment plan, sample pipeline, workload, profitability, AI daily briefing, Excel action list |
+| Automation | A new order gets its TNA calendar; order status, bookings, samples and shipment tick matching TNA steps (matched by activity name, only when the step before is done). Never approves or sends anything |
 | AI Copilot | Chat with an optional order or other record as context (needs API key) |
 | Costing | Knit, woven, sweater sheets; fabric, trims, CM, wash/print/embroidery, commercial; per-line formulas; own exchange rates and rules; immutable versions, comparison, manager approval; Excel/PDF. A missing input blocks the totals |
 | Consumption | 20 calculators and a unit converter with formula, steps, save and PDF/Excel export |

@@ -28,3 +28,7 @@ export const EMAIL_ACTIONS = {
   reply: "Draft a reply to the conversation below, following the instructions if given. Start with a 'Subject:' line.",
 } as const;
 export type EmailAction = keyof typeof EMAIL_ACTIONS;
+
+/** Replaces [placeholders] (any capitalisation) for which a value is known. */
+export const fillTemplate = (text: string, values: Record<string, string>) =>
+  text.replace(/\[([^\]]+)\]/g, (all, key: string) => Object.entries(values).find(([k, v]) => v && k.toLowerCase() === key.toLowerCase())?.[1] ?? all);

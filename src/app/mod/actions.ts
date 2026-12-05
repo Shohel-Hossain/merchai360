@@ -19,6 +19,9 @@ import { dependents, generate, parseTemplate, STANDARD_TNA, type TemplateRow } f
 import { detectType, maxUploadBytes, safeName } from "@/lib/files";
 import { askAi, type Msg } from "@/lib/ai/text";
 import { guestUpload } from "@/lib/guest-limits";
+import { automateAll, automateOrder } from "@/lib/automation";
+import { control } from "@/lib/control";
+import { loadControl } from "@/lib/control-load";
 import { EMAIL_ACTIONS, type EmailAction } from "@/lib/emails";
 import { readSheets } from "@/lib/sheet-file";
 import { clean, type Sheet } from "@/lib/sheets";
@@ -64,7 +67,37 @@ export async function saveRecord(form: FormData) {
       } else { await t.update({ where: { id }, data }); await audit(user, `${r.model}.update`, r.model, id, old, data); }
     } catch (e) { dup(e, `A ${r.one} with this ${r.titleField === "internalNo" ? "internal order number" : "name"} already exists.`); }
   });
-  back(`/${key}/${saved}`, "Saved.", "notice");
+  // Follow-on automation never undoes a successful save.
+  let note = "Saved.";
+  try {
+    const orderId = r.model === "order" ? saved : r.model === "sample" || r.model === "booking" ? (await table(r.model).findFirst({ where: { id: saved, orgId: user.orgId } }))?.orderId : null;
+    if (orderId) note += automationNote(await automateOrder(user, orderId));
+  } catch (e) { console.error(e); }
+  back(`/${key}/${saved}`, note, "notice");
+}
+
+const automationNote = (r: { calendars: number; steps: number }) => `${r.calendars ? " TNA calendar created." : ""}${r.steps ? ` ${r.steps} TNA step(s) ticked automatically.` : ""}`;
+
+export async function runAutomation() {
+  const user = await requireUser("edit"); let note = "";
+  await guard("/dashboard", async () => {
+    const t = await automateAll(user);
+    note = `Checked ${t.orders} orders: ${t.calendars} TNA calendar(s) created, ${t.steps} step(s) ticked.`;
+  });
+  back("/dashboard", note, "notice");
+}
+
+/** A draft summary of the dashboard flags. It reads records and changes nothing. */
+export async function dailyBrief(lang: "en" | "bn", buyerId: string, ownerId: string): Promise<{ text?: string; error?: string }> {
+  try {
+    const user = await requireUser("edit");
+    const c = control(await loadControl(user.orgId, user.id, { buyerId: buyerId.slice(0, 40), ownerId: ownerId.slice(0, 40) }), today());
+    const data = JSON.stringify({ date: iso(today()), totals: c.kpi,
+      orders: c.orders.slice(0, 25).map((h) => ({ order: h.order.internalNo, buyer: h.order.buyer.name, style: h.order.styleNo, quantity: h.order.quantity, daysToShip: h.daysLeft, health: h.light, reasons: h.reasons, nextStep: h.next })),
+      actions: c.actions.slice(0, 40).map((a) => ({ priority: a.level, area: a.area, ref: a.ref, what: a.text, date: iso(a.due) })) });
+    const language = lang === "bn" ? "Write in Bangla, keeping garments terms, order numbers and figures in English." : "Write in plain English.";
+    return { text: await askAi(user, "briefing", `You are a senior garments merchandising manager briefing your team this morning. Using only the data given: 1) the three most urgent risks and why, 2) what to do today, in order, 3) what to chase with buyers and suppliers, 4) one line on the week ahead. Be short and specific. ${language}`, [{ role: "user", content: `<data>\n${data.slice(0, 30000)}\n</data>` }]) };
+  } catch (e) { console.error(e); return { error: message(e) }; }
 }
 
 export async function deleteRecord(form: FormData) {
@@ -93,6 +126,7 @@ export async function duplicateOrder(form: FormData) {
     try { next = (await db.order.create({ data: { ...rest, internalNo, buyerPo: `${o!.buyerPo} (copy)`, status: "NEW", breakdown: json(o!.breakdown) } })).id; } catch (e) { dup(e, "That internal order number is already used."); }
     await audit(user, "order.duplicate", "order", next, undefined, { from: id });
   });
+  try { await automateOrder(user, next); } catch (e) { console.error(e); }
   redirect(`/orders/${next}?notice=${encodeURIComponent("Order duplicated. Update the PO number and dates.")}`);
 }
 
