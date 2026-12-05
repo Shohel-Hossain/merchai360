@@ -8,15 +8,15 @@ type D = Date | null;
 export type COrder = {
   id: string; internalNo: string; buyerPo: string; styleNo: string; status: string; quantity: number; currency: string; unitPrice: { toString(): string };
   shipmentDate: Date; shippedDate: D; merchandiserId: string | null; buyerId: string; buyer: { name: string };
-  tna: { seq: number; name: string; planned: Date; actual: D; dependsOn: number | null; status: string; notes?: string | null }[];
+  tna: { id?: string; seq: number; name: string; planned: Date; actual: D; dependsOn: number | null; status: string; notes?: string | null }[];
 };
 export type CSample = { id: string; orderId: string | null; styleNo: string; type: string; status: string; requiredDate: D; submittedDate: D; decisionDate?: D; revision: number };
-export type CBooking = { id: string; orderId: string; item: string; materialType: string; status: string; requiredQty: { toString(): string }; receivedQty: { toString(): string }; unit: string; expectedDate: D; bookingDate?: D };
+export type CBooking = { id: string; supplierId?: string | null; orderId: string; item: string; materialType: string; status: string; requiredQty: { toString(): string }; receivedQty: { toString(): string }; unit: string; expectedDate: D; bookingDate?: D };
 export type CSheet = { id: string; orderId: string | null; styleNo: string; versions: { versionNo: number; status: string }[] };
 export type Input = { orders: COrder[]; samples: CSample[]; bookings: CBooking[]; sheets: CSheet[]; packs: { id: string; styleNo: string; versionNo: number }[]; reminders: { id: string; title: string; due: Date }[] };
 
 export type Level = "HIGH" | "MEDIUM" | "LOW";
-export type Action = { level: Level; area: "TNA" | "Sample" | "Material" | "Costing" | "Shipment" | "Tech pack" | "Reminder"; ref: string; text: string; due: D; href: string; email?: string };
+export type Action = { level: Level; area: "TNA" | "Sample" | "Material" | "Costing" | "Shipment" | "Tech pack" | "Reminder"; ref: string; text: string; due: D; href: string; email?: string; quick?: { kind: "tna" | "sample" | "reminder"; id: string; label: string } };
 export type Health = { order: COrder; light: "RED" | "AMBER" | "GREEN"; reasons: string[]; daysLeft: number; tnaPct: number | null; materialPct: number | null; next: string; nextDate: D; pp: string; costing: string };
 
 export const isOpen = (s: string) => ["NEW", "CONFIRMED", "IN_PRODUCTION"].includes(s);
@@ -42,7 +42,7 @@ export function health(o: COrder, input: Input, now: Date): Health {
   if (pp?.status === "REJECTED") red.push("PP sample rejected");
   else if (daysLeft >= 0 && daysLeft <= 45 && pp?.status !== "APPROVED") amber.push("PP sample not approved");
   const late = books.filter((b) => b.expectedDate && b.expectedDate < now && b.status !== "IN_HOUSE");
-  if (late.length) amber.push(`${late.length} material delivery(ies) late`);
+  if (late.length) amber.push(`${late.length} material ${late.length === 1 ? "delivery" : "deliveries"} late`);
   if (!o.tna.length) amber.push("No TNA calendar");
   if (risks.some((r) => r.risk === "AT_RISK") && !overdue.length) amber.push("A TNA step is at risk");
   if (costing !== "Approved") amber.push(`Costing: ${costing.toLowerCase()}`);
@@ -59,7 +59,7 @@ export function control(input: Input, now: Date) {
   for (const o of open) {
     for (const a of o.tna) {
       const r = riskOf(a, o.tna, now);
-      if (r.risk === "OVERDUE" || r.risk === "DUE_SOON" || (r.risk === "AT_RISK" && a.planned <= addDays(now, 14))) actions.push({ level: r.risk === "OVERDUE" ? "HIGH" : r.risk === "AT_RISK" ? "MEDIUM" : "LOW", area: "TNA", ref: o.internalNo, text: `${a.name}: ${r.why.toLowerCase()}`, due: a.planned, href: `/tna/${o.id}`, email: r.risk === "OVERDUE" && diffDays(o.shipmentDate, now) <= 45 ? mail("delay", o.id) : undefined });
+      if (r.risk === "OVERDUE" || r.risk === "DUE_SOON" || (r.risk === "AT_RISK" && a.planned <= addDays(now, 14))) actions.push({ level: r.risk === "OVERDUE" ? "HIGH" : r.risk === "AT_RISK" ? "MEDIUM" : "LOW", area: "TNA", ref: o.internalNo, text: `${a.name}: ${r.why.toLowerCase()}`, due: a.planned, href: `/tna/${o.id}`, quick: a.id && (a.dependsOn == null || o.tna.every((x) => x.seq !== a.dependsOn || x.status === "DONE")) ? { kind: "tna", id: a.id, label: "Mark done" } : undefined, email: r.risk === "OVERDUE" && diffDays(o.shipmentDate, now) <= 45 ? mail("delay", o.id) : undefined });
     }
     const d = diffDays(o.shipmentDate, now);
     if (d <= 14) actions.push({ level: d < 0 ? "HIGH" : "MEDIUM", area: "Shipment", ref: o.internalNo, text: d < 0 ? `Shipment date passed ${days(-d)} ago` : `Ships in ${days(d)}`, due: o.shipmentDate, href: `/orders/${o.id}`, email: mail(d < 0 ? "extension" : "shipment", o.id) });
@@ -70,7 +70,7 @@ export function control(input: Input, now: Date) {
     const o = s.orderId ? byId.get(s.orderId) : undefined;
     if (s.orderId && (!o || !isOpen(o.status))) continue;
     const ref = o?.internalNo ?? s.styleNo, base = { area: "Sample" as const, ref, href: `/samples/${s.id}` };
-    if (["REQUESTED", "IN_PROGRESS"].includes(s.status) && s.requiredDate && s.requiredDate <= addDays(now, 5)) actions.push({ ...base, level: s.requiredDate < now ? "HIGH" : "MEDIUM", text: `${pretty(s.type)} sample ${s.requiredDate < now ? "overdue" : "due soon"}`, due: s.requiredDate });
+    if (["REQUESTED", "IN_PROGRESS"].includes(s.status) && s.requiredDate && s.requiredDate <= addDays(now, 5)) actions.push({ ...base, quick: { kind: "sample", id: s.id, label: "Mark submitted" }, level: s.requiredDate < now ? "HIGH" : "MEDIUM", text: `${pretty(s.type)} sample ${s.requiredDate < now ? "overdue" : "due soon"}`, due: s.requiredDate });
     if (s.status === "REJECTED") actions.push({ ...base, level: "HIGH", text: `${pretty(s.type)} sample rejected: resubmit`, due: s.requiredDate });
     if (s.status === "SUBMITTED") { const w = s.submittedDate ? diffDays(now, s.submittedDate) : 0; if (w >= 4) actions.push({ ...base, level: w >= 10 ? "HIGH" : "MEDIUM", text: `${pretty(s.type)} sample waiting ${days(w)} for buyer approval`, due: s.submittedDate, email: o ? mail("sample-followup", o.id, s.type) : undefined }); }
   }
@@ -82,7 +82,7 @@ export function control(input: Input, now: Date) {
   }
   for (const s of input.sheets) for (const v of s.versions) if (v.status === "SUBMITTED") actions.push({ level: "MEDIUM", area: "Costing", ref: s.styleNo, text: `Version ${v.versionNo} waiting for approval`, due: null, href: `/costing/${s.id}?v=${v.versionNo}` });
   for (const p of input.packs) actions.push({ level: "LOW", area: "Tech pack", ref: p.styleNo, text: `Version ${p.versionNo} waiting for review`, due: null, href: `/versions/${p.id}` });
-  for (const r of input.reminders) if (r.due <= addDays(now, 3)) actions.push({ level: r.due < now ? "HIGH" : "MEDIUM", area: "Reminder", ref: "", text: r.title, due: r.due, href: "/notifications" });
+  for (const r of input.reminders) if (r.due <= addDays(now, 3)) actions.push({ level: r.due < now ? "HIGH" : "MEDIUM", area: "Reminder", ref: "", text: r.title, due: r.due, href: "/notifications", quick: { kind: "reminder", id: r.id, label: "Done" } });
   const lr = { HIGH: 0, MEDIUM: 1, LOW: 2 };
   actions.sort((a, b) => lr[a.level] - lr[b.level] || +(a.due ?? addDays(now, 999)) - +(b.due ?? addDays(now, 999)));
 
@@ -107,4 +107,21 @@ export function control(input: Input, now: Date) {
   const weeks = Array.from({ length: 12 }, (_, i) => ({ label: iso(addDays(now, i * 7)).slice(5), value: 0 }));
   for (const o of open) { const w = Math.max(0, Math.floor(diffDays(o.shipmentDate, now) / 7)); if (w < 12) weeks[w].value += o.quantity; }
   return { orders, actions, kpi, weeks };
+}
+
+export type Event = { date: string; kind: "Ship" | "TNA" | "Sample" | "Material" | "Reminder"; ref: string; text: string; href: string };
+/** Everything with a date in the coming days, oldest first. Overdue items live in the action list instead. */
+export function upcoming(input: Input, now: Date, span = 14): Event[] {
+  const end = addDays(now, span - 1), within = (d: D): d is Date => !!d && d >= now && d <= end;
+  const open = new Map(input.orders.filter((o) => isOpen(o.status)).map((o) => [o.id, o])), out: Event[] = [];
+  const add = (d: Date, kind: Event["kind"], ref: string, text: string, href: string) => out.push({ date: iso(d), kind, ref, text, href });
+  for (const o of open.values()) {
+    if (within(o.shipmentDate)) add(o.shipmentDate, "Ship", o.internalNo, `${o.quantity.toLocaleString("en-US")} pcs to ${o.buyer.name}`, `/orders/${o.id}`);
+    for (const a of o.tna) if (a.status !== "DONE" && within(a.planned) && !/^(shipment date)$/i.test(a.name)) add(a.planned, "TNA", o.internalNo, a.name, `/tna/${o.id}`);
+  }
+  for (const s of input.samples) if (["REQUESTED", "IN_PROGRESS"].includes(s.status) && within(s.requiredDate) && (!s.orderId || open.has(s.orderId))) add(s.requiredDate, "Sample", (s.orderId && open.get(s.orderId)?.internalNo) || s.styleNo, `${pretty(s.type)} sample due`, `/samples/${s.id}`);
+  for (const b of input.bookings) if (!["IN_HOUSE", "CANCELLED"].includes(b.status) && within(b.expectedDate) && open.has(b.orderId)) add(b.expectedDate, "Material", open.get(b.orderId)!.internalNo, `${b.item} due in-house`, `/bookings/${b.id}`);
+  for (const r of input.reminders) if (within(r.due)) add(r.due, "Reminder", "", r.title, "/notifications");
+  const rank = { Ship: 0, Sample: 1, Material: 2, TNA: 3, Reminder: 4 };
+  return out.sort((a, b) => a.date.localeCompare(b.date) || rank[a.kind] - rank[b.kind]);
 }

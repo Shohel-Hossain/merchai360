@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const NAV: [string, string][] = [["/dashboard", "Dashboard"], ["/copilot", "AI Copilot"], ["/costing", "Costing"], ["/consumption", "Consumption"], ["/techpacks", "Tech Pack"], ["/bom", "BOM"], ["/orders", "Orders"], ["/tna", "TNA Calendar"], ["/samples", "Samples"], ["/fabric-trims", "Fabric & Trims"], ["/email", "Email Studio"], ["/excel", "Excel Assistant"], ["/reports", "Reports"], ["/documents", "Documents"], ["/buyers", "Buyers & Suppliers"], ["/settings", "Settings"]];
-const QUICK: [string, string][] = [["New order", "/orders/new"], ["New buyer", "/buyers/new"], ["New supplier", "/suppliers/new"], ["New sample", "/samples/new"], ["Upload tech pack", "/upload"], ["New booking", "/bookings/new"]];
+const QUICK: [string, string][] = [["New order", "/orders/new"], ["Import orders", "/import-orders"], ["New buyer", "/buyers/new"], ["New supplier", "/suppliers/new"], ["New sample", "/samples/new"], ["Upload tech pack", "/upload"], ["New booking", "/bookings/new"]];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
