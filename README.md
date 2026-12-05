@@ -36,7 +36,7 @@ npm run dev                     # http://localhost:3000
 ```
 
 ## Open guest access
-Anyone can press "Open the app, no password". Visitors share a separate guest organization with fictional sample records, and cannot upload files, use AI, approve, delete or manage users. Other organizations stay private. Set `GUEST_ACCESS=off` to close it.
+Anyone can press "Open the app, no password". Visitors share a separate guest organization with fictional sample records, and can upload files and use AI within shared limits (per day: 30 uploads, 15 analyses, 100 AI requests, 30 per hour; 100 MB of files in total). They cannot approve, delete or manage users. Everything a guest enters or uploads is visible to every other guest, and AI use counts against your API key. Other organizations stay private. Set `GUEST_ACCESS=off` to close it.
 
 ## Demo accounts (seed only)
 Password for all: `Demo-Pass-2026!`

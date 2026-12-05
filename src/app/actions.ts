@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { currentUser, createSession, destroySession, requireUser } from "@/lib/auth";
 import { rateLimit } from "@/lib/ratelimit";
+import { guestAnalysis, guestUpload } from "@/lib/guest-limits";
 import { ensureGuest, guestEnabled } from "@/lib/guest";
 import { versionForOrg } from "@/lib/scope";
 import { detectType, maxUploadBytes, safeName } from "@/lib/files";
@@ -61,6 +62,8 @@ export async function uploadTechPack(form: FormData) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const mimeType = detectType(file.name, bytes);
     const analyze = form.get("analyze") === "on" && aiConfigured();
+    await guestUpload(user, file.size);
+    if (analyze) await guestAnalysis(user);
     if (analyze && !(await rateLimit(`extract:${user.orgId}`, 20, 3600))) throw new Error("Hourly analysis limit reached. Try again later.");
     let pack = existing ? await db.techPack.findFirst({ where: { id: existing, orgId: user.orgId } }) : null;
     if (existing && !pack) throw new Error("Tech pack not found.");
@@ -94,6 +97,7 @@ export async function analyzeVersion(form: FormData) {
     if (v.status === "APPROVED") throw new Error("Reopen the approved version before analyzing it again.");
     const worked = await db.extractedItem.count({ where: { versionId: id, origin: { not: "MANUAL" }, OR: [{ status: { not: "PENDING" } }, { bomLines: { some: {} } }] } });
     if (worked) throw new Error("This version already has reviewed entries or BOM lines. Upload the file as a new version so that work is not overwritten.");
+    await guestAnalysis(user);
     if (!(await rateLimit(`extract:${user.orgId}`, 20, 3600))) throw new Error("Hourly analysis limit reached. Try again later.");
     const claimed = await db.techPackVersion.updateMany({ where: { id, status: { not: "EXTRACTING" } }, data: { status: "EXTRACTING", startedAt: new Date(), error: null } });
     if (!claimed.count) throw new Error("An analysis is already running.");

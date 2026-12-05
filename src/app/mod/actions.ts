@@ -18,6 +18,7 @@ import { calculate, type Entry } from "@/lib/calculators";
 import { dependents, generate, parseTemplate, STANDARD_TNA, type TemplateRow } from "@/lib/tna";
 import { detectType, maxUploadBytes, safeName } from "@/lib/files";
 import { askAi, type Msg } from "@/lib/ai/text";
+import { guestUpload } from "@/lib/guest-limits";
 import { EMAIL_ACTIONS, type EmailAction } from "@/lib/emails";
 import { readSheets } from "@/lib/sheet-file";
 import { clean, type Sheet } from "@/lib/sheets";
@@ -230,6 +231,7 @@ export async function uploadDocument(form: FormData) {
   await guard("/documents", async () => {
     const file = form.get("file"); need(file instanceof File && file.size, "Choose a file.");
     const f = file as File; need(f.size <= maxUploadBytes(), `The file is larger than ${maxUploadBytes() / 1048576} MB.`);
+    await guestUpload(user, f.size);
     const bytes = new Uint8Array(await f.arrayBuffer()), ext = f.name.toLowerCase().split(".").pop()!;
     const mimeType = DOC_TYPES[ext] ?? detectType(f.name, bytes);
     const prev = group ? await db.document.findFirst({ where: { orgId: user.orgId, groupKey: group }, orderBy: { versionNo: "desc" }, omit: { fileData: true } }) : null;
@@ -300,6 +302,7 @@ export async function uploadWorkbook(form: FormData) {
   await guard("/excel", async () => {
     const file = form.get("file"); need(file instanceof File && file.size, "Choose a file.");
     const f = file as File; need(f.size <= Math.min(maxUploadBytes(), 5 * 1048576), "Spreadsheets are limited to 5 MB.");
+    await guestUpload(user, f.size, true);
     const sheets = await readSheets(f.name, new Uint8Array(await f.arrayBuffer()));
     id = (await db.workbook.create({ data: { orgId: user.orgId, name: safeName(f.name), sheets: json(sheets), userName: user.name } })).id;
   });
