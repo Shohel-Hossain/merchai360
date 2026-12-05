@@ -88,7 +88,8 @@ The seed also holds three fictional orders with TNA, samples, bookings, quotatio
 - Calculator formulas, the standard TNA template and cost heads are starting points. Check them against your factory's rules.
 
 ## Not included / limits
-- Only Claude is connected; OpenAI and Gemini adapters are not written (interface in `src/lib/ai/provider.ts`).
+- Claude and Gemini are connected; there is no OpenAI adapter (interface in `src/lib/ai/provider.ts`). No call to the real Gemini API has been made either.
+- AI: set `GEMINI_API_KEY` (free tier available) or `ANTHROPIC_API_KEY`. With both, Claude is used unless `AI_PROVIDER=gemini`. Google may use free-tier content to improve its products, so do not send confidential buyer files on it.
 - UI is hand-built with Tailwind, without shadcn/ui.
 - Alerts show inside the app only; no email, SMS or scheduled reminders. Email goes out through your own mail app.
 - Files are stored in PostgreSQL. No malware scanning, password reset or two-factor sign-in.

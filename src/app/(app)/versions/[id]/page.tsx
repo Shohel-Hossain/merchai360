@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { versionForOrg } from "@/lib/scope";
-import { aiConfigured } from "@/lib/ai/provider";
+import { aiConfigured, aiLabel } from "@/lib/ai/provider";
 import { Badge, Flash } from "@/components/ui";
 import { Poll } from "@/components/poll";
 import { analyzeVersion, setApproval } from "../../../actions";
@@ -37,13 +37,13 @@ export default async function VersionPage({ params, searchParams }: { params: Pr
           {versions.length > 1 && <Link className="btn" href={`/versions/${v.id}/compare`}>Compare versions</Link>}
           <a className="btn" href={`/api/versions/${v.id}/export?format=xlsx`}>Export Excel</a>
           <a className="btn" href={`/api/versions/${v.id}/export?format=pdf`}>Export PDF</a>
-          {can(u.role, "upload") && aiConfigured() && !locked && <form action={analyzeVersion}><input type="hidden" name="versionId" value={v.id} /><button className="btn" title="Only possible before any AI entry has been reviewed. Manual entries are kept.">{v.model ? "Re-analyze" : "Analyze with Claude"}</button></form>}
+          {can(u.role, "upload") && aiConfigured() && !locked && <form action={analyzeVersion}><input type="hidden" name="versionId" value={v.id} /><button className="btn" title="Only possible before any AI entry has been reviewed. Manual entries are kept.">{v.model ? "Re-analyze" : `Analyze with ${aiLabel()}`}</button></form>}
           {ctx.canApprove && v.status !== "EXTRACTING" && <form action={setApproval}><input type="hidden" name="versionId" value={v.id} />
             {v.status === "APPROVED" ? <button className="btn" name="action" value="reopen">Reopen</button> : <button className="btn-primary" name="action" value="approve">Approve specifications</button>}</form>}
         </div>
       </div>
       <Flash error={sp.error} notice={sp.notice} />
-      {v.status === "EXTRACTING" && <div className="card mb-4 p-4 text-sm"><Poll versionId={v.id} />Claude is reading the tech pack. Large files can take a few minutes; this page updates by itself.</div>}
+      {v.status === "EXTRACTING" && <div className="card mb-4 p-4 text-sm"><Poll versionId={v.id} />{aiLabel()} is reading the tech pack. Large files can take a few minutes; this page updates by itself.</div>}
       {v.status === "FAILED" && <Flash error={`Analysis failed: ${v.error}`} />}
       {v.summary && <div className="card mb-4 p-4 text-sm leading-relaxed">{v.summary}</div>}
       <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-edge">{TABS.map(([k, l]) => <Link key={k} href={`/versions/${v.id}?tab=${k}`} className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${k === tab ? "border-accent text-accent" : "border-transparent text-slate-500"}`}>{l}</Link>)}</nav>

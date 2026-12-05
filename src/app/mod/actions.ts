@@ -17,7 +17,7 @@ import { computeCost, sanitizeCost, blankCost } from "@/lib/costing";
 import { calculate, type Entry } from "@/lib/calculators";
 import { dependents, generate, parseTemplate, STANDARD_TNA, type TemplateRow } from "@/lib/tna";
 import { detectType, maxUploadBytes, safeName } from "@/lib/files";
-import { askClaude, type Msg } from "@/lib/ai/text";
+import { askAi, type Msg } from "@/lib/ai/text";
 import { EMAIL_ACTIONS, type EmailAction } from "@/lib/emails";
 import { readSheets } from "@/lib/sheet-file";
 import { clean, type Sheet } from "@/lib/sheets";
@@ -249,7 +249,7 @@ export async function emailAi(action: string, text: string, instructions: string
   try {
     const user = await requireUser("edit");
     need(action in EMAIL_ACTIONS, "Unknown action."); need(text.trim() || instructions.trim(), "Write something first.");
-    return { text: await askClaude(user, `email:${action}`, EMAIL_ACTIONS[action as EmailAction], [{ role: "user", content: `Instructions: ${instructions.slice(0, 3000) || "(none)"}\n\n<data>\n${text.slice(0, 40000)}\n</data>` }]) };
+    return { text: await askAi(user, `email:${action}`, EMAIL_ACTIONS[action as EmailAction], [{ role: "user", content: `Instructions: ${instructions.slice(0, 3000) || "(none)"}\n\n<data>\n${text.slice(0, 40000)}\n</data>` }]) };
   } catch (e) { return { error: message(e) }; }
 }
 export async function saveEmail(d: { id: string; subject: string; body: string; to: string; template: string }): Promise<{ id?: string; error?: string }> {
@@ -286,7 +286,7 @@ export async function sendChat(form: FormData) {
     const context = c ? c.context : str(form, "context", 60);
     const history = ((c?.messages ?? []) as unknown as Msg[]);
     const data = await buildContext(context, user.orgId);
-    const answer = await askClaude(user, "copilot", `You are the MerchAI 360 merchandising copilot. Use garments merchandising terminology. For arithmetic, show the formula and inputs, and point the user to the Costing or Consumption screens for official calculations. Today is ${iso(today())}. Answer in the language the user writes in; emails to buyers in English.\n\n<data>\n${data || "No record selected."}\n</data>`, [...history.slice(-20), { role: "user", content: text }]);
+    const answer = await askAi(user, "copilot", `You are the MerchAI 360 merchandising copilot. Use garments merchandising terminology. For arithmetic, show the formula and inputs, and point the user to the Costing or Consumption screens for official calculations. Today is ${iso(today())}. Answer in the language the user writes in; emails to buyers in English.\n\n<data>\n${data || "No record selected."}\n</data>`, [...history.slice(-20), { role: "user", content: text }]);
     const messages = json([...history, { role: "user", content: text }, { role: "assistant", content: answer }]);
     if (c) await db.conversation.update({ where: { id }, data: { messages } });
     else target = (await db.conversation.create({ data: { orgId: user.orgId, userId: user.id, title: text.slice(0, 80), context, messages } })).id;
@@ -322,7 +322,7 @@ export async function excelAi(id: string, question: string): Promise<{ text?: st
     const w = await db.workbook.findFirst({ where: { id, orgId: user.orgId } }); need(w, "Workbook not found."); need(question.trim(), "Ask a question.");
     const sheets = w!.sheets as unknown as Sheet[];
     const data = sheets.map((s) => `## ${s.name} (${s.rows.length} rows)\n${s.rows.slice(0, 300).map((r, i) => `${i + 1}: ${r.join(" | ")}`).join("\n")}\nFormulas: ${(s.formulas ?? []).slice(0, 80).map((f) => `${f.cell}= ${f.formula}`).join("; ")}`).join("\n\n").slice(0, 120_000);
-    return { text: await askClaude(user, "excel", "You are an Excel assistant for garments merchandising. Explain every formula you propose and every calculation you make, with cell references. Only the first 300 rows of each sheet are provided: say so if totals could be affected.", [{ role: "user", content: `${question.slice(0, 4000)}\n\n<data>\n${data}\n</data>` }]) };
+    return { text: await askAi(user, "excel", "You are an Excel assistant for garments merchandising. Explain every formula you propose and every calculation you make, with cell references. Only the first 300 rows of each sheet are provided: say so if totals could be affected.", [{ role: "user", content: `${question.slice(0, 4000)}\n\n<data>\n${data}\n</data>` }]) };
   } catch (e) { return { error: message(e) }; }
 }
 

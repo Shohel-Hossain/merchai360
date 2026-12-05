@@ -30,7 +30,7 @@ export function EmailStudio({ initial, ai, saved }: { initial: Draft; ai: boolea
       {msg && <p role="status" className="text-sm">{msg}</p>}
     </div>
     <div className="card h-fit space-y-2 p-4"><h2 className="font-semibold">AI writing assistant</h2>
-      {!ai && <p className="rounded bg-amber-50 p-2 text-sm text-amber-800">AI is off: no Claude API key on the server. Templates and editing still work.</p>}
+      {!ai && <p className="rounded bg-amber-50 p-2 text-sm text-amber-800">AI is off: no API key on the server. Templates and editing still work.</p>}
       <label className="block"><span className="label">Instructions (Bangla, Banglish or English) / requested tone</span><textarea className="input" rows={3} value={ins} onChange={(e) => setIns(e.target.value)} placeholder="যেমন: বায়ারকে জানাও শিপমেন্ট ৫ দিন পিছাবে" /></label>
       <label className="block"><span className="label">Buyer email or conversation (for write, reply, summarize, action items)</span><textarea className="input" rows={6} value={source} onChange={(e) => setSource(e.target.value)} /></label>
       <div className="flex flex-wrap gap-2">{ACTIONS.map(([a, l]) => <button key={a} type="button" className="btn" disabled={!ai || busy} onClick={() => run(a)}>{l}</button>)}</div>

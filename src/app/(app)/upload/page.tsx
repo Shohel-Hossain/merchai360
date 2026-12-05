@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { aiConfigured } from "@/lib/ai/provider";
+import { aiConfigured, aiLabel, aiName } from "@/lib/ai/provider";
 import { maxUploadBytes } from "@/lib/files";
 import { Flash } from "@/components/ui";
 import { uploadTechPack } from "../../actions";
@@ -23,7 +23,7 @@ export default async function Upload({ searchParams }: { searchParams: Promise<{
         <label className="block"><span className="label">File: PDF (including scans), DOCX, XLSX, JPG or PNG, up to {maxUploadBytes() / 1048576} MB</span>
           <input className="input" type="file" name="file" required accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png" /></label>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="analyze" defaultChecked={ai} disabled={!ai} className="mt-1" />
-          <span>Analyze with Claude. The file is sent to the Anthropic API.{!ai && <span className="block text-amber-700">Unavailable: no API key is configured. You can still upload and enter specifications by hand.</span>}</span></label>
+          <span>Analyze with {aiLabel()}. The file is sent to the {aiName() === "gemini" ? "Google Gemini API. On Google's free tier it may be used to improve Google products and read by reviewers, so do not send confidential buyer files" : "Anthropic API"}.{!ai && <span className="block text-amber-700">Unavailable: no API key is configured. You can still upload and enter specifications by hand.</span>}</span></label>
         <button className="btn-primary">Upload</button>
       </form>
     </div>

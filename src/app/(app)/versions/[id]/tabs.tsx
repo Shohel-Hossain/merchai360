@@ -83,7 +83,7 @@ export async function IssuesTab({ v, canReview }: Ctx) {
       {issues.map((i) => (
         <tr key={i.id} className={i.resolved ? "opacity-60" : ""}>
           <td><Badge value={i.severity} /></td><td>{i.type}</td><td className="min-w-64">{i.message}<div className="text-xs text-slate-500">{i.location}</div></td>
-          <td className="whitespace-nowrap text-xs">{{ RULE: "Automatic check", AI: "Claude", DEMO: "Demo data" }[i.source]}</td>
+          <td className="whitespace-nowrap text-xs">{{ RULE: "Automatic check", AI: "AI", DEMO: "Demo data" }[i.source]}</td>
           <td className="min-w-64">{canReview ? <form action={resolveIssue} className="flex gap-1"><Hidden versionId={v.id} id={i.id} />
             {i.resolved ? <><span className="flex-1 text-sm">{i.resolution}</span><button className="btn">Reopen</button></> : <><input className="input" name="resolution" placeholder="How was it resolved?" /><button className="btn">Resolve</button></>}</form> : i.resolution || (i.resolved ? "Resolved" : "Open")}</td>
         </tr>

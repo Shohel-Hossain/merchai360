@@ -20,7 +20,7 @@ export function ExcelTools({ id, sheets, ai }: { id: string; sheets: Sheet[]; ai
       <div className="h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={p.rows.slice(0, 30)}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="key" fontSize={11} /><YAxis fontSize={11} /><Tooltip /><Bar dataKey="value" name={agg} fill="#4f46e5" /></BarChart></ResponsiveContainer></div>
       <div className="max-h-56 overflow-auto"><table className="table"><thead><tr><th>Group</th><th>{agg}</th></tr></thead><tbody>{p.rows.map((r) => <tr key={r.key}><td>{r.key}</td><td>{r.value ?? "—"}</td></tr>)}</tbody></table></div></div>
     <div className="card space-y-2 p-4"><h2 className="font-semibold">Ask AI about this file (analysis, formulas, fixes)</h2>
-      {!ai && <p className="text-sm text-amber-700">AI is off: no Claude API key on the server.</p>}
+      {!ai && <p className="text-sm text-amber-700">AI is off: no API key on the server.</p>}
       <textarea className="input" rows={3} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Question" placeholder="Which styles have the highest fabric cost? Give me a formula for cost per dozen." />
       <button type="button" className="btn-primary" disabled={!ai || busy} onClick={() => start(async () => { const r = await excelAi(id, q); setOut(r.error ?? r.text ?? ""); })}>{busy ? "Working…" : "Ask"}</button>
       {out && <pre className="whitespace-pre-wrap rounded bg-slate-50 p-3 font-sans text-sm">{out}</pre>}</div>

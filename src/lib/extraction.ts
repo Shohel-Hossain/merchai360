@@ -3,7 +3,7 @@ import { db } from "./db";
 import { checkQuote, findRuleIssues, norm, questionFor } from "./analysis";
 import { fieldDef } from "./catalog";
 import { prepareDocument, type Prepared } from "./documents";
-import { getProvider } from "./ai/provider";
+import { aiModel, getProvider } from "./ai/provider";
 import type { Extraction } from "./ai/schema";
 
 export function toItems(x: Extraction, doc: Prepared, origin: Origin): Prisma.ExtractedItemCreateManyVersionInput[] {
@@ -65,7 +65,7 @@ export async function refreshRuleIssues(versionId: string, tx: Prisma.Transactio
 
 /** Runs after the response is sent. The caller has already set status EXTRACTING. */
 export async function runExtraction(versionId: string, orgId: string, userId: string) {
-  let model = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+  let model = aiModel();
   try {
     const v = await db.techPackVersion.findFirstOrThrow({ where: { id: versionId, techPack: { orgId } } });
     const doc = await prepareDocument(v.mimeType, v.fileData);

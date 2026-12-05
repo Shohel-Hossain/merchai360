@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
@@ -26,7 +27,8 @@ export async function destroySession() {
   jar.delete(COOKIE);
 }
 
-export async function currentUser() {
+/** Cached per request: the layout, the page and permission checks share one lookup. */
+export const currentUser = cache(async () => {
   const t = (await cookies()).get(COOKIE)?.value;
   if (!t) return null;
   const s = await db.session.findUnique({ where: { tokenHash: hash(t) }, include: { user: { include: { org: true } } } });
@@ -34,7 +36,7 @@ export async function currentUser() {
   const guest = s.user.email === GUEST_EMAIL;
   if (guest && !guestEnabled()) return null;
   return { ...s.user, role: (guest ? "GUEST" : s.user.role) as AppRole };
-}
+});
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
 
 export async function requireUser(permission: Permission = "view") {

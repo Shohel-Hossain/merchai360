@@ -1,3 +1,4 @@
+import { cache } from "react";
 import Decimal from "decimal.js";
 import { db } from "./db";
 import { diffDays, iso, today } from "./dates";
@@ -100,7 +101,8 @@ export async function orderSummary(id: string, orgId: string): Promise<{ title: 
   ] };
 }
 
-export async function alerts(orgId: string, userId: string) {
+/** Cached per request: the header count and the dashboard list come from the same queries. */
+export const alerts = cache(async (orgId: string, userId: string) => {
   const now = today(), soon = new Date(now.getTime() + 14 * 86400000);
   const open = ["NEW", "CONFIRMED", "IN_PRODUCTION"] as const;
   const [acts, ships, rem, samples, bookings, costs] = await Promise.all([
@@ -120,4 +122,4 @@ export async function alerts(orgId: string, userId: string) {
   if (costs) list.push({ level: "LOW", text: `${costs} costing version(s) waiting for approval`, href: "/reports/approvals" });
   const rank = { HIGH: 0, MEDIUM: 1, LOW: 2 };
   return list.sort((a, b) => rank[a.level] - rank[b.level]);
-}
+});

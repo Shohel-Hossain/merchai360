@@ -90,7 +90,7 @@ export async function analyzeVersion(form: FormData) {
   const id = str(form, "versionId", 40);
   await guard(`/versions/${id}`, async () => {
     const v = await versionForOrg(id, user.orgId);
-    if (!aiConfigured()) throw new Error("No Claude API key is configured. Set ANTHROPIC_API_KEY on the server.");
+    if (!aiConfigured()) throw new Error("No AI key is configured. Set GEMINI_API_KEY or ANTHROPIC_API_KEY on the server.");
     if (v.status === "APPROVED") throw new Error("Reopen the approved version before analyzing it again.");
     const worked = await db.extractedItem.count({ where: { versionId: id, origin: { not: "MANUAL" }, OR: [{ status: { not: "PENDING" } }, { bomLines: { some: {} } }] } });
     if (worked) throw new Error("This version already has reviewed entries or BOM lines. Upload the file as a new version so that work is not overwritten.");
