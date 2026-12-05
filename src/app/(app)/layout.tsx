@@ -10,7 +10,7 @@ import { logout } from "../actions";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const NAV: [string, string][] = [["/", "Dashboard"], ["/copilot", "AI Copilot"], ["/costing", "Costing"], ["/consumption", "Consumption"], ["/techpacks", "Tech Pack"], ["/bom", "BOM"], ["/orders", "Orders"], ["/tna", "TNA Calendar"], ["/samples", "Samples"], ["/fabric-trims", "Fabric & Trims"], ["/email", "Email Studio"], ["/excel", "Excel Assistant"], ["/reports", "Reports"], ["/documents", "Documents"], ["/buyers", "Buyers & Suppliers"], ["/settings", "Settings"]];
+const NAV: [string, string][] = [["/dashboard", "Dashboard"], ["/copilot", "AI Copilot"], ["/costing", "Costing"], ["/consumption", "Consumption"], ["/techpacks", "Tech Pack"], ["/bom", "BOM"], ["/orders", "Orders"], ["/tna", "TNA Calendar"], ["/samples", "Samples"], ["/fabric-trims", "Fabric & Trims"], ["/email", "Email Studio"], ["/excel", "Excel Assistant"], ["/reports", "Reports"], ["/documents", "Documents"], ["/buyers", "Buyers & Suppliers"], ["/settings", "Settings"]];
 const QUICK: [string, string][] = [["New order", "/orders/new"], ["New buyer", "/buyers/new"], ["New supplier", "/suppliers/new"], ["New sample", "/samples/new"], ["Upload tech pack", "/upload"], ["New booking", "/bookings/new"]];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -24,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen md:flex">
       <aside className="border-b border-edge bg-white p-3 md:sticky md:top-0 md:h-screen md:w-52 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r">
-        <Link href="/" className="block px-1 py-1"><Logo size={30} /></Link>
+        <Link href="/" title="Home page" className="block px-1 py-1"><Logo size={30} /></Link>
         <p className="mb-2 truncate px-2 text-xs text-slate-500">{u.org.name}</p>
         <NavLinks items={nav} />
       </aside>

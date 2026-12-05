@@ -4,7 +4,8 @@ import { Logo } from "@/components/brand";
 import { Icon3D } from "@/components/icons3d";
 import { Tilt } from "@/components/tilt";
 import { OpenButton } from "@/components/open-button";
-import "./welcome.css";
+import { currentUser } from "@/lib/auth";
+import "./welcome/welcome.css";
 
 export const metadata: Metadata = { title: "MerchAI 360: the garments merchandising workspace" };
 
@@ -18,16 +19,18 @@ const JOURNEY = [
 ] as const;
 const MORE = [["chart", "Dashboard and reports"], ["tee", "Orders and size breakdown"], ["box", "Fabric and trims booking"], ["calendar", "Sample approvals"], ["doc", "Documents with versions"], ["spark", "AI copilot and Excel help"]] as const;
 
-export default function Welcome() {
+export default async function HomePage() {
+  const signedIn = !!(await currentUser());
+  const enter = signedIn ? <Link href="/dashboard" className="w-btn w-gold">Open your dashboard</Link> : <OpenButton className="w-btn w-gold">Open the app, no password</OpenButton>;
   return (
     <div className="w">
       <div className="w-hero">
-        <header className="w-nav w-wrap"><Link href="/" aria-label="MerchAI 360 home"><Logo size={40} /></Link><Link href="/login" className="w-btn w-ghost">Sign in</Link></header>
+        <header className="w-nav w-wrap"><Link href="/" aria-label="MerchAI 360 home"><Logo size={40} /></Link><Link href={signedIn ? "/dashboard" : "/login"} className="w-btn w-ghost">{signedIn ? "Dashboard" : "Sign in"}</Link></header>
         <div className="w-wrap w-top">
           <div className="w-copy">
             <h1>From tech pack to shipment, on one table.</h1>
             <p>The merchandising workspace for Bangladesh garment teams: costing, consumption, TNA, samples and buyer email, kept together for every style.</p>
-            <div className="w-actions"><OpenButton className="w-btn w-gold">Open the app, no password</OpenButton><a href="#journey" className="w-btn w-ghost">See how an order moves</a></div>
+            <div className="w-actions">{enter}<a href="#journey" className="w-btn w-ghost">See how an order moves</a></div>
             <p className="w-bn" lang="bn">বাংলা বা Banglish-এ লিখুন, বায়ারের জন্য ইংরেজি ইমেইলের খসড়া নিন।</p>
           </div>
           <Tilt className="w-stage">
@@ -77,7 +80,7 @@ export default function Welcome() {
       <section className="w-wrap w-end">
         <h2>AI drafts. You decide.</h2>
         <p>MerchAI never approves a costing, changes a specification or sends an email on its own.</p>
-        <OpenButton className="w-btn w-gold">Open the app, no password</OpenButton>
+        <div className="flex justify-center">{enter}</div>
       </section>
       <footer className="w-wrap w-foot"><Logo size={28} /><span>Garments merchandising workspace</span></footer>
     </div>

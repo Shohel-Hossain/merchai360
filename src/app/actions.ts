@@ -8,7 +8,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { createSession, destroySession, requireUser } from "@/lib/auth";
+import { currentUser, createSession, destroySession, requireUser } from "@/lib/auth";
 import { rateLimit } from "@/lib/ratelimit";
 import { ensureGuest, guestEnabled } from "@/lib/guest";
 import { versionForOrg } from "@/lib/scope";
@@ -32,14 +32,16 @@ export async function login(form: FormData) {
   const ok = await bcrypt.compare(str(form, "password", 200), user?.passwordHash ?? DUMMY_HASH);
   if (!user || !ok || !user.active) back("/login", "Email or password is incorrect.");
   await createSession(user!.id);
-  redirect("/");
+  redirect("/dashboard");
 }
 export async function enterAsGuest() {
   if (!guestEnabled()) back("/login", "Guest access is closed. Sign in with an account.");
+  // Someone already signed in keeps their own account instead of being switched to the guest one.
+  if (await currentUser()) redirect("/dashboard");
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0] ?? "local";
   if (!(await rateLimit(`guest:${ip}`, 30, 900))) back("/login", "Too many attempts. Try again in 15 minutes.");
   await createSession((await ensureGuest()).id);
-  redirect("/");
+  redirect("/dashboard");
 }
 export async function logout() { await destroySession(); redirect("/login"); }
 

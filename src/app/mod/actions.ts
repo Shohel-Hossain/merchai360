@@ -33,7 +33,7 @@ const dup = (e: unknown, msg: string): never => { if ((e as { code?: string })?.
 export async function saveRecord(form: FormData) {
   const user = await requireUser("edit");
   const key = str(form, "resource", 20), id = str(form, "id", 40), r = RESOURCES[key];
-  if (!r) redirect("/");
+  if (!r) redirect("/dashboard");
   let saved = id;
   await guard(`/${key}/${id || "new"}`, async () => {
     const data = await parseRecord(r, form, user.orgId);
@@ -69,7 +69,7 @@ export async function saveRecord(form: FormData) {
 export async function deleteRecord(form: FormData) {
   const user = await requireUser("approve");
   const key = str(form, "resource", 20), id = str(form, "id", 40), r = RESOURCES[key];
-  if (!r) redirect("/");
+  if (!r) redirect("/dashboard");
   await guard(`/${key}/${id}`, async () => {
     need(form.get("sure") === "on", "Tick the confirmation box to delete.");
     const old = await table(r.model).findFirst({ where: { id, orgId: user.orgId } });

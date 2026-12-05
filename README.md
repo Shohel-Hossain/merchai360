@@ -4,7 +4,7 @@ AI workspace for garments merchandising: costing, consumption, tech pack analysi
 ## Modules
 | Menu | What it does |
 |---|---|
-| Home page | Public introduction with logo and 3D illustrations, shown at `/` to visitors who are not signed in |
+| Home page | Public introduction with logo and 3D illustrations, always shown first at `/`; the dashboard is at `/dashboard` |
 | Dashboard | Order, approval, booking and TNA counts, charts, shipments, profitability from saved costings, alerts; buyer filter |
 | AI Copilot | Chat with an optional order or other record as context (needs API key) |
 | Costing | Knit, woven, sweater sheets; fabric, trims, CM, wash/print/embroidery, commercial; per-line formulas; own exchange rates and rules; immutable versions, comparison, manager approval; Excel/PDF. A missing input blocks the totals |
