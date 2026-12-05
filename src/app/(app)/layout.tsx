@@ -4,6 +4,7 @@ import { can } from "@/lib/permissions";
 import { alerts } from "@/lib/reports";
 import { Palette } from "@/components/palette";
 import { NavLinks } from "@/components/nav";
+import { Logo } from "@/components/brand";
 import { logout } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen md:flex">
       <aside className="border-b border-edge bg-white p-3 md:sticky md:top-0 md:h-screen md:w-52 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r">
-        <Link href="/" className="block px-2 text-lg font-semibold">MerchAI <span className="text-accent">360</span></Link>
+        <Link href="/" className="block px-1 py-1"><Logo size={30} /></Link>
         <p className="mb-2 truncate px-2 text-xs text-slate-500">{u.org.name}</p>
         <NavLinks items={nav} />
       </aside>
