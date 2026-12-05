@@ -17,8 +17,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const u = await requireUser();
   const count = (await alerts(u.orgId, u.id)).length;
   // Read-only users do not see the workspaces that create content, or the quick actions.
-  const nav = can(u.role, "edit") ? NAV : NAV.filter(([h]) => !["/copilot", "/email", "/excel"].includes(h));
-  const quick = can(u.role, "edit") ? QUICK : [];
+  // Guests have neither AI nor file upload, so the two workspaces built on them are hidden.
+  const hidden = u.role === "GUEST" ? ["/copilot", "/excel"] : can(u.role, "edit") ? [] : ["/copilot", "/email", "/excel"];
+  const nav = NAV.filter(([h]) => !hidden.includes(h));
+  const quick = can(u.role, "edit") ? QUICK.filter(([, h]) => h !== "/upload" || can(u.role, "upload")) : [];
   return (
     <div className="min-h-screen md:flex">
       <aside className="border-b border-edge bg-white p-3 md:sticky md:top-0 md:h-screen md:w-52 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r">
@@ -34,6 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Link href="/notifications" className="btn" aria-label={`${count} notifications`}>Alerts{count > 0 && <span className="ml-1 rounded-full bg-red-600 px-1.5 text-xs text-white">{count}</span>}</Link>
           <form action={logout} className="ml-auto flex items-center gap-2"><Link href="/settings" className="text-right text-xs"><div className="font-medium">{u.name}</div><div className="text-slate-500">{u.role}</div></Link><button className="btn">Sign out</button></form>
         </header>
+        {u.role === "GUEST" && <p className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 md:px-8">Guest mode: a shared space, so anyone can see and change what you enter here. Do not enter real buyer or company data. File upload and AI are off.</p>}
         <main className="p-4 md:p-8">{children}</main>
       </div>
     </div>

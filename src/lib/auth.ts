@@ -3,7 +3,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { can, type Permission } from "./permissions";
+import { can, type AppRole, type Permission } from "./permissions";
+import { GUEST_EMAIL, guestEnabled } from "./guest";
 
 const COOKIE = "merch_session";
 const TTL = 7 * 24 * 3600 * 1000;
@@ -30,7 +31,9 @@ export async function currentUser() {
   if (!t) return null;
   const s = await db.session.findUnique({ where: { tokenHash: hash(t) }, include: { user: { include: { org: true } } } });
   if (!s || s.expiresAt < new Date() || !s.user.active) return null;
-  return s.user;
+  const guest = s.user.email === GUEST_EMAIL;
+  if (guest && !guestEnabled()) return null;
+  return { ...s.user, role: (guest ? "GUEST" : s.user.role) as AppRole };
 }
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
 

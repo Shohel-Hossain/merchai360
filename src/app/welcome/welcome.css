@@ -12,7 +12,8 @@
 .w-copy > p { margin-top:22px; max-width:31rem; font-size:1.13rem; line-height:1.65; color:#d6d4fb; }
 .w-copy > .w-bn { font-size:.98rem; color:#ffd687; }
 .w-actions { display:flex; flex-wrap:wrap; gap:14px; margin-top:30px; }
-.w-btn { display:inline-flex; align-items:center; justify-content:center; border-radius:999px; padding:13px 24px; font-weight:650; transition:transform .15s,box-shadow .15s,background .15s; }
+.w-end form { display:flex; justify-content:center; }
+.w-btn { cursor:pointer; display:inline-flex; align-items:center; justify-content:center; border-radius:999px; padding:13px 24px; font-weight:650; transition:transform .15s,box-shadow .15s,background .15s; }
 .w-gold { background:var(--gold); color:#2a1a00; box-shadow:0 5px 0 #b06c00,0 14px 26px rgba(8,5,50,.3); }
 .w-gold:hover { transform:translateY(-2px); box-shadow:0 7px 0 #b06c00,0 18px 30px rgba(8,5,50,.32); }
 .w-gold:active { transform:translateY(4px); box-shadow:0 1px 0 #b06c00; }

@@ -344,6 +344,7 @@ export async function saveSettings(form: FormData) {
 }
 export async function changePassword(form: FormData) {
   const user: CurrentUser = await requireUser();
+  if (user.role === "GUEST") back("/settings", "The guest account has no password to change.");
   await guard("/settings", async () => {
     need(await bcrypt.compare(str(form, "current", 72), user.passwordHash), "Current password is incorrect.");
     const next = str(form, "next", 72); need(next.length >= 10, "The new password needs at least 10 characters.");

@@ -3,6 +3,8 @@ import { login } from "../actions";
 import { Flash } from "@/components/ui";
 import { Logo, Mark } from "@/components/brand";
 import { Icon3D } from "@/components/icons3d";
+import { OpenButton } from "@/components/open-button";
+import { guestEnabled } from "@/lib/guest";
 import "../welcome/welcome.css";
 export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -14,7 +16,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <h2>From tech pack to shipment, on one table.</h2>
       </div>
       <div className="w-auth-main">
-        <form action={login} className="w-full max-w-sm space-y-4">
+        <div className="w-full max-w-sm space-y-3">
+        <form action={login} className="space-y-4">
           <Mark size={64} />
           <div><h1 className="text-3xl font-bold">Welcome back</h1><p className="text-sm text-slate-500">Sign in to your merchandising workspace.</p></div>
           <Flash error={error} />
@@ -22,6 +25,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           <label className="block"><span className="label">Password</span><input className="input py-2.5" name="password" type="password" required autoComplete="current-password" /></label>
           <button className="btn-primary w-full py-2.5">Sign in</button>
         </form>
+        {guestEnabled() && <OpenButton className="btn w-full py-2.5">Open without a password</OpenButton>}
+        </div>
       </div>
     </main>
   );

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/brand";
 import { Icon3D } from "@/components/icons3d";
 import { Tilt } from "@/components/tilt";
+import { OpenButton } from "@/components/open-button";
 import "./welcome.css";
 
 export const metadata: Metadata = { title: "MerchAI 360: the garments merchandising workspace" };
@@ -26,7 +27,7 @@ export default function Welcome() {
           <div className="w-copy">
             <h1>From tech pack to shipment, on one table.</h1>
             <p>The merchandising workspace for Bangladesh garment teams: costing, consumption, TNA, samples and buyer email, kept together for every style.</p>
-            <div className="w-actions"><Link href="/login" className="w-btn w-gold">Sign in to your workspace</Link><a href="#journey" className="w-btn w-ghost">See how an order moves</a></div>
+            <div className="w-actions"><OpenButton className="w-btn w-gold">Open the app, no password</OpenButton><a href="#journey" className="w-btn w-ghost">See how an order moves</a></div>
             <p className="w-bn" lang="bn">বাংলা বা Banglish-এ লিখুন, বায়ারের জন্য ইংরেজি ইমেইলের খসড়া নিন।</p>
           </div>
           <Tilt className="w-stage">
@@ -76,7 +77,7 @@ export default function Welcome() {
       <section className="w-wrap w-end">
         <h2>AI drafts. You decide.</h2>
         <p>MerchAI never approves a costing, changes a specification or sends an email on its own.</p>
-        <Link href="/login" className="w-btn w-gold">Sign in to your workspace</Link>
+        <OpenButton className="w-btn w-gold">Open the app, no password</OpenButton>
       </section>
       <footer className="w-wrap w-foot"><Logo size={28} /><span>Garments merchandising workspace</span></footer>
     </div>

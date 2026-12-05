@@ -35,6 +35,9 @@ npm run db:seed                 # fictional demo data
 npm run dev                     # http://localhost:3000
 ```
 
+## Open guest access
+Anyone can press "Open the app, no password". Visitors share a separate guest organization with fictional sample records, and cannot upload files, use AI, approve, delete or manage users. Other organizations stay private. Set `GUEST_ACCESS=off` to close it.
+
 ## Demo accounts (seed only)
 Password for all: `Demo-Pass-2026!`
 
