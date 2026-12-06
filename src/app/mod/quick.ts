@@ -11,7 +11,8 @@ import { judge, MAJOR_AQL, plan, STAGES as INSPECTION } from "@/lib/aql";
 import { planImport, type ImportOrder } from "@/lib/order-import";
 import { readSheets } from "@/lib/sheet-file";
 import { guestUpload } from "@/lib/guest-limits";
-import { blankCost, computeCost, sanitizeCost } from "@/lib/costing";
+import { computeCost } from "@/lib/costing";
+import { startCosting } from "@/lib/costing-start";
 import type { OrgSettings } from "@/lib/fx";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@/generated/prisma/client";
@@ -47,20 +48,14 @@ export async function quickUpdate(form: FormData) {
       const o = await db.order.findFirst({ where: { id, orgId: user.orgId }, include: { buyer: true } }); need(o, "Order not found.");
       const have = await db.costSheet.findFirst({ where: { orgId: user.orgId, OR: [{ orderId: id }, { styleNo: o!.styleNo }] } });
       if (have) redirect(`/costing/${have.id}`);
-      const preset = (user.org.settings as OrgSettings).costPreset;
-      const data = preset ? sanitizeCost(preset, o!.currency) : blankCost(o!.currency);
-      // Lines come from the order's tech pack BOM when it has one; prices stay as written there, never guessed.
+      // Newest costing of the same buyer and product type is the starting point; otherwise preset and tech-pack BOM.
       const bomVer = o!.techPackId ? await db.techPackVersion.findFirst({ where: { techPackId: o!.techPackId, bomLines: { some: {} } }, orderBy: { versionNo: "desc" }, select: { id: true } }) : null;
-      if (bomVer) {
-        const lines = await db.bomLine.findMany({ where: { versionId: bomVer.id, status: { not: "REJECTED" } } });
-        const base = (l: (typeof lines)[number]) => ({ name: l.item, consumption: l.consumption?.toString() ?? "", basis: "PIECE" as const, unit: l.unit, wastagePct: l.wastagePct?.toString() ?? "", price: l.price?.toString() ?? "", currency: l.currency });
-        if (lines.length) { data.fabrics = lines.filter((l) => l.category === "FABRIC").map((l) => ({ ...blankCost(o!.currency).fabrics[0], ...base(l), composition: l.description })); data.trims = lines.filter((l) => l.category !== "FABRIC").map(base); }
-      }
+      const { data, notes } = await startCosting(user.orgId, user.org.settings as OrgSettings, { styleNo: o!.styleNo, buyerName: o!.buyer.name, productType: o!.productType, currency: o!.currency }, { auto: true, preset: true, bomVersionId: bomVer?.id });
       data.proposedFob = o!.unitPrice.toString();
       const s = await db.costSheet.create({ data: { orgId: user.orgId, styleNo: o!.styleNo, buyerName: o!.buyer.name, productType: o!.productType, currency: o!.currency, orderId: id,
         versions: { create: { versionNo: 1, label: "Original", data: json(data), result: json(computeCost(data, o!.currency)), userName: user.name } } } });
       await audit(user, "costing.create", "CostSheet", s.id, undefined, { styleNo: o!.styleNo, from: "dashboard" });
-      redirect(`/costing/${s.id}?notice=${encodeURIComponent("Costing started from the order. Fill in the missing prices; nothing is assumed.")}`);
+      redirect(`/costing/${s.id}?notice=${encodeURIComponent(`Costing started from the order. ${notes.join(" ")} Fill in what is missing; nothing is assumed.`)}`);
     } else if (kind === "reminder") {
       await db.reminder.updateMany({ where: { id, orgId: user.orgId, userId: user.id }, data: { done: true } });
       note = "Reminder closed.";

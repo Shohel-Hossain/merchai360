@@ -20,6 +20,7 @@ import { detectType, maxUploadBytes, safeName } from "@/lib/files";
 import { askAi, type Msg } from "@/lib/ai/text";
 import { guestUpload } from "@/lib/guest-limits";
 import { REOPENED } from "@/lib/tna-facts";
+import { startCosting } from "@/lib/costing-start";
 import { automateOrder, catchUp, describe, type Outcome } from "@/lib/automation";
 import { RULES } from "@/lib/rules";
 import { control } from "@/lib/control";
@@ -190,26 +191,20 @@ export async function saveActivity(form: FormData) {
 
 /* ---------- costing ---------- */
 export async function createSheet(form: FormData) {
-  const user = await requireUser("edit"); let id = "";
+  const user = await requireUser("edit"); let id = "", note = "";
   await guard("/costing", async () => {
     const styleNo = str(form, "styleNo", 80), currency = str(form, "currency", 3).toUpperCase(), productType = str(form, "productType", 10) as "KNIT";
     need(styleNo, "Style number is required."); need(/^[A-Z]{3}$/.test(currency), "Use a 3-letter currency code."); need(["KNIT", "WOVEN", "SWEATER"].includes(productType), "Choose a product type.");
     const orderId = str(form, "orderId", 40) || null, bomVersion = str(form, "bomVersion", 40);
     if (orderId) need(await db.order.findFirst({ where: { id: orderId, orgId: user.orgId } }), "Order not found.");
-    const preset = (user.org.settings as OrgSettings).costPreset;
-    const data = preset && str(form, "preset") === "on" ? sanitizeCost(preset, currency) : blankCost(currency);
-    if (bomVersion) {
-      const lines = await db.bomLine.findMany({ where: { versionId: bomVersion, version: { techPack: { orgId: user.orgId } }, status: { not: "REJECTED" } } });
-      need(lines.length, "That tech pack version has no BOM lines.");
-      const base = (l: (typeof lines)[number]) => ({ name: l.item, consumption: l.consumption?.toString() ?? "", basis: "PIECE" as const, unit: l.unit, wastagePct: l.wastagePct?.toString() ?? "", price: l.price?.toString() ?? "", currency: l.currency });
-      data.fabrics = lines.filter((l) => l.category === "FABRIC").map((l) => ({ ...blankCost(currency).fabrics[0], ...base(l), composition: l.description }));
-      data.trims = lines.filter((l) => l.category !== "FABRIC").map(base);
-    }
+    const buyerName = str(form, "buyerName", 120), copyFrom = str(form, "copyFrom", 40);
+    const { data, notes } = await startCosting(user.orgId, user.org.settings as OrgSettings, { styleNo, buyerName, productType, currency }, { copyFrom, auto: false, preset: str(form, "preset") === "on", bomVersionId: bomVersion || null });
+    note = notes.join(" ");
     const s = await db.costSheet.create({ data: { orgId: user.orgId, styleNo, buyerName: str(form, "buyerName", 120), productType, currency, orderId,
       versions: { create: { versionNo: 1, label: "Original", data: json(data), result: json(computeCost(data, currency)), userName: user.name } } } });
     id = s.id; await audit(user, "costing.create", "CostSheet", s.id, undefined, { styleNo });
   });
-  redirect(`/costing/${id}`);
+  redirect(`/costing/${id}${note ? `?notice=${encodeURIComponent(note)}` : ""}`);
 }
 
 /** Every save creates a new immutable version, so earlier calculations stay reproducible. */
