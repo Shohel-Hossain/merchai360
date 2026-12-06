@@ -70,3 +70,35 @@ describe("costing checks", () => {
   });
   it("gives no scenarios for an incomplete costing", () => expect(scenarios(blankCost("USD"), "USD")).toBeNull());
 });
+
+import { consumptionOf } from "@/lib/costing";
+import { buyerQuote } from "@/lib/quote";
+import { priceOverruns, type COrder, type Input as CInput } from "@/lib/control";
+describe("costing extras", () => {
+  const data = blankCost("USD");
+  data.fabrics[0] = { ...data.fabrics[0], name: "Jersey", consumption: "12", basis: "DOZEN", unit: "kg", wastagePct: "0", price: "5", currency: "USD" };
+  data.cm = [{ name: "CM", amount: "12", basis: "DOZEN", currency: "USD" }];
+  data.profitPct = "10"; data.proposedFob = "8";
+  const result = computeCost(data, "USD");
+  const order = { id: "o", internalNo: "A", buyerPo: "P", styleNo: "S", status: "CONFIRMED", quantity: 100, currency: "USD", unitPrice: "8", shipmentDate: new Date("2027-03-01T00:00:00Z"), shippedDate: null, merchandiserId: null, buyerId: "b", buyer: { name: "B" }, tna: [] } as COrder;
+  const input = (price: string): CInput => ({ orders: [order], samples: [], packs: [], reminders: [], sheets: [{ id: "s", orderId: "o", styleNo: "S", currency: "USD", versions: [{ versionNo: 1, status: "APPROVED", data, result }] }], bookings: [{ id: "k", orderId: "o", item: "Jersey, 100% cotton", materialType: "FABRIC", status: "BOOKED", requiredQty: "1", receivedQty: "0", unit: "kg", expectedDate: null, price, currency: "USD" }] });
+  it("reads per-dozen and per-piece consumption", () => {
+    expect(consumptionOf([{ label: "Per dozen", value: "12.5 kg" }])).toEqual({ consumption: "12.5", unit: "kg", basis: "DOZEN" });
+    expect(consumptionOf([{ label: "Per piece", value: "1.2 m" }, { label: "Per piece", value: "1.3 yd" }])?.unit).toBe("m");
+    expect(consumptionOf([{ label: "Weight", value: "3 kg" }])).toBeNull();
+  });
+  it("shows the buyer only price and specification", () => {
+    const q = buyerQuote({ styleNo: "S", buyer: "B", productType: "KNIT", currency: "USD", status: "DRAFT", versionNo: 1, data, fob: "8", order: null, company: "Acme", validUntil: "", leadTime: "", terms: "", note: "" });
+    const text = JSON.stringify(q);
+    expect(text).toContain("8 USD");
+    expect(text).toContain("DRAFT");
+    expect(text).not.toMatch(/profit|wastage|"CM"/i);
+    expect(() => buyerQuote({ styleNo: "S", buyer: "", productType: "KNIT", currency: "USD", status: "APPROVED", versionNo: 1, data, fob: null, company: "", validUntil: "", leadTime: "", terms: "", note: "" })).toThrow(/proposed FOB/);
+  });
+  it("finds a booked price above the costing and its margin effect", () => {
+    const x = priceOverruns(order, input("6"))[0];
+    // price 5 -> 6 adds 1 per piece (12 kg per dozen = 1 kg per piece): margin falls from 25% to 12.5%
+    expect([x.costed, x.booked, x.before, x.after]).toEqual([5, 6, 25, 12.5]);
+    expect(priceOverruns(order, input("5"))).toEqual([]);
+  });
+});

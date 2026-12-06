@@ -11,7 +11,7 @@ import { judge, MAJOR_AQL, plan, STAGES as INSPECTION } from "@/lib/aql";
 import { planImport, type ImportOrder } from "@/lib/order-import";
 import { readSheets } from "@/lib/sheet-file";
 import { guestUpload } from "@/lib/guest-limits";
-import { computeCost } from "@/lib/costing";
+import { blankFabric, computeCost, consumptionOf, sanitizeCost } from "@/lib/costing";
 import { startCosting } from "@/lib/costing-start";
 import type { OrgSettings } from "@/lib/fx";
 import { redirect } from "next/navigation";
@@ -186,4 +186,26 @@ export async function deleteInspection(form: FormData) {
     await audit(user, "inspection.delete", "order", orderId, x);
   });
   back(path, "Inspection removed.", "notice");
+}
+
+/** Puts a saved calculator result into a costing as a new draft version. Approved versions are never edited. */
+export async function applyCalculation(form: FormData) {
+  const user = await requireUser("edit");
+  const calcId = str(form, "calcId", 40), sheetId = str(form, "sheetId", 40), kind = str(form, "kind", 8) === "trims" ? "trims" : "fabrics", back_ = `/consumption/${str(form, "calculator", 40)}`;
+  let go = "";
+  await guard(back_, async () => {
+    const calc = await db.calculation.findFirst({ where: { id: calcId, orgId: user.orgId } }); need(calc, "Calculation not found.");
+    const use = consumptionOf((calc!.result as { results: { label: string; value: string }[] }).results ?? []); need(use, "This calculation has no per-piece or per-dozen consumption to use.");
+    const sheet = await db.costSheet.findFirst({ where: { id: sheetId, orgId: user.orgId }, include: { versions: { orderBy: { versionNo: "desc" }, take: 1 } } }); need(sheet && sheet.versions[0], "Choose a costing sheet.");
+    const data = sanitizeCost(sheet!.versions[0].data, sheet!.currency), name = calc!.title.trim().slice(0, 80) || "Consumption";
+    const lines = data[kind] as { name: string; consumption: string; basis: string; unit: string; wastagePct: string }[];
+    const same = lines.find((l) => l.name.trim().toLowerCase() === name.toLowerCase());
+    const patch = { consumption: use!.consumption, basis: use!.basis, unit: use!.unit, wastagePct: "0" };
+    if (same) Object.assign(same, patch); else (data[kind] as unknown[]).push(kind === "fabrics" ? { ...blankFabric(), name, currency: sheet!.currency, ...patch } : { name, price: "", currency: sheet!.currency, ...patch });
+    const last = await db.costVersion.aggregate({ where: { sheetId }, _max: { versionNo: true } });
+    const v = await db.costVersion.create({ data: { sheetId, versionNo: (last._max.versionNo ?? 0) + 1, label: "Revised", data: json(data), result: json(computeCost(data, sheet!.currency)), userName: user.name } });
+    await audit(user, "costing.version", "CostSheet", sheetId, undefined, { versionNo: v.versionNo, from: `calculation ${calc!.title}` });
+    go = `/costing/${sheetId}?v=${v.versionNo}&notice=${encodeURIComponent(`${same ? "Updated" : "Added"} "${name}": ${use!.consumption} ${use!.unit} per ${use!.basis === "DOZEN" ? "dozen" : "piece"}, wastage 0% because the calculator already includes it. Add the price.`)}`;
+  });
+  redirect(go);
 }

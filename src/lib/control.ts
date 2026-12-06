@@ -1,7 +1,7 @@
 /** Merchandising control tower: pure rules, so every flag on the dashboard can be explained and tested. */
 import { addDays, diffDays, iso } from "./dates";
 import { riskOf } from "./tna";
-import { marginAt, type CostData, type CostResult } from "./costing";
+import { computeCost, marginAt, type CostData, type CostResult } from "./costing";
 import { progress, type Entry } from "./production";
 import { UNDATED } from "./tna-facts";
 import { pretty } from "./resources";
@@ -13,7 +13,7 @@ export type COrder = {
   tna: { id?: string; seq: number; name: string; planned: Date; actual: D; dependsOn: number | null; status: string; notes?: string | null }[];
 };
 export type CSample = { id: string; orderId: string | null; styleNo: string; type: string; status: string; requiredDate: D; submittedDate: D; decisionDate?: D; revision: number };
-export type CBooking = { id: string; supplierId?: string | null; orderId: string; item: string; materialType: string; status: string; requiredQty: { toString(): string }; receivedQty: { toString(): string }; unit: string; expectedDate: D; bookingDate?: D };
+export type CBooking = { price?: { toString(): string } | null; currency?: string; id: string; supplierId?: string | null; orderId: string; item: string; materialType: string; status: string; requiredQty: { toString(): string }; receivedQty: { toString(): string }; unit: string; expectedDate: D; bookingDate?: D };
 export type CSheet = { id: string; orderId: string | null; styleNo: string; currency?: string; versions: { versionNo: number; status: string; data?: unknown; result?: unknown }[] };
 export type CInspection = { orderId: string; stage: string; result: string; date: Date };
 export type CLc = { id: string; lcNo: string; orderId: string | null; currency: string; amount: { toString(): string }; latestShipment: Date; expiryDate: Date; status: string };
@@ -37,6 +37,37 @@ function failedInspection(input: Input, orderId: string) {
   for (const i of [...(input.inspections ?? [])].filter((x) => x.orderId === orderId).sort((a, b) => +a.date - +b.date)) latest.set(i.stage, i);
   return [...latest.values()].find((i) => i.result === "FAIL");
 }
+/** The costing used for an order: approved if there is one, otherwise the latest. Only when currencies match. */
+function costFor(o: COrder, input: Input) {
+  const sheet = input.sheets.find((s) => s.orderId === o.id) ?? input.sheets.find((s) => s.styleNo === o.styleNo);
+  if (!sheet || sheet.currency !== o.currency) return null;
+  const vs = [...sheet.versions].sort((a, b) => b.versionNo - a.versionNo), cv = vs.find((v) => v.status === "APPROVED") ?? vs[0];
+  return cv?.data && cv.result ? { data: cv.data as CostData, result: cv.result as CostResult, versionNo: cv.versionNo } : null;
+}
+export type Overrun = { id: string; item: string; costed: number; booked: number; currency: string; before: number | null; after: number | null };
+/** Bookings priced above the costing for the same item. The margin is recomputed by the costing engine with the booked price swapped in. */
+export function priceOverruns(o: COrder, input: Input): Overrun[] {
+  const cf = costFor(o, input), out: Overrun[] = [];
+  if (!cf) return out;
+  const before = marginAt(cf.data, cf.result, o.unitPrice.toString());
+  for (const b of input.bookings) {
+    if (b.orderId !== o.id || b.status === "CANCELLED" || b.price == null || !b.currency) continue;
+    const bp = b.price.toString();
+    const name = b.item.trim().toLowerCase();
+    for (const kind of ["fabrics", "trims"] as const) {
+      const lines = cf.data[kind] as { name: string; unit: string; price: string; currency: string }[];
+      const i = lines.findIndex((l) => l.name.trim() && (name === l.name.trim().toLowerCase() || name.startsWith(`${l.name.trim().toLowerCase()},`)));
+      if (i < 0) continue;
+      const l = lines[i], costed = Number(l.price), booked = Number(bp);
+      // Different currency or unit cannot be compared honestly, so it is skipped.
+      if (!Number.isFinite(costed) || costed <= 0 || l.currency.toUpperCase() !== b.currency.toUpperCase() || (b.unit && l.unit && b.unit.toLowerCase() !== l.unit.toLowerCase()) || booked <= costed * 1.005) continue;
+      const changed = { ...cf.data, [kind]: lines.map((x, n) => (n === i ? { ...x, price: bp } : x)) } as CostData;
+      const res = computeCost(changed, cf.result.currency), after = marginAt(changed, res, o.unitPrice.toString());
+      out.push({ id: b.id, item: b.item, costed, booked, currency: b.currency, before: before?.marginPct ?? null, after: after?.marginPct ?? null });
+    }
+  }
+  return out;
+}
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
 const received = (b: CBooking) => { const need = Number(b.requiredQty.toString()); return need > 0 ? Math.min(1, Number(b.receivedQty.toString()) / need) : b.status === "IN_HOUSE" ? 1 : 0; };
 const mail = (template: string, orderId: string, sample?: string) => `/email?template=${template}&orderId=${orderId}${sample ? `&sample=${sample}` : ""}`;
@@ -52,9 +83,11 @@ export function health(o: COrder, input: Input, now: Date): Health {
   const costing = !sheet ? "Not started" : sheet.versions.some((v) => v.status === "APPROVED") ? "Approved" : sheet.versions.some((v) => v.status === "SUBMITTED") ? "Awaiting approval" : "Draft";
   const red: string[] = [], amber: string[] = [];
   // Margin at the order price, from the approved costing if there is one, otherwise the latest.
-  const cv = sheet && sheet.currency === o.currency ? ([...sheet.versions].sort((a, b) => b.versionNo - a.versionNo).find((v) => v.status === "APPROVED") ?? [...sheet.versions].sort((a, b) => b.versionNo - a.versionNo)[0]) : undefined;
-  const m = cv?.data && cv.result ? marginAt(cv.data as CostData, cv.result as CostResult, o.unitPrice.toString()) : null;
-  const target = cv?.data ? Number((cv.data as CostData).profitPct) : NaN;
+  const cf = costFor(o, input), m = cf ? marginAt(cf.data, cf.result, o.unitPrice.toString()) : null;
+  const target = cf ? Number(cf.data.profitPct) : NaN;
+  const over = priceOverruns(o, input).filter((x) => x.after != null).sort((a, b) => a.after! - b.after!)[0];
+  if (over && over.after! < 0) red.push(`Booked ${over.item} price makes the order a loss (${over.after}%)`);
+  else if (over) amber.push(`Booked ${over.item} price cuts the margin to ${over.after}%`);
   if (m && m.marginPct < 0) red.push(`Order price ${o.unitPrice.toString()} ${o.currency} is below the costed price per piece (loss ${m.marginPct}%)`);
   else if (m && Number.isFinite(target) && target > 0 && m.marginPct < target - 0.005) amber.push(`Margin ${m.marginPct}% at the order price is below the ${target}% target`);
   if (daysLeft < 0) red.push(`Shipment date passed ${days(-daysLeft)} ago`);
@@ -126,6 +159,7 @@ export function control(input: Input, now: Date) {
     if (b.expectedDate && b.expectedDate < now) actions.push({ level: "HIGH", area: "Material", ref: o.internalNo, text: `${b.item}: delivery ${days(diffDays(now, b.expectedDate))} late`, due: b.expectedDate, href: `/bookings/${b.id}` });
     else if (b.status === "REQUISITION") actions.push({ level: "MEDIUM", area: "Material", ref: o.internalNo, text: `${b.item}: requisition not yet booked`, due: b.expectedDate, href: `/bookings/${b.id}` });
   }
+  for (const o of open) for (const x of priceOverruns(o, input)) actions.push({ level: x.after != null && x.after < 0 ? "HIGH" : "MEDIUM", area: "Costing", ref: o.internalNo, text: `${x.item} booked at ${x.booked} ${x.currency}, costed at ${x.costed} (+${Math.round((x.booked / x.costed - 1) * 1000) / 10}%)${x.before != null && x.after != null ? `: margin ${x.before}% to ${x.after}%` : ""}`, due: null, href: `/bookings/${x.id}` });
   for (const s of input.sheets) for (const v of s.versions) if (v.status === "SUBMITTED") actions.push({ level: "MEDIUM", area: "Costing", ref: s.styleNo, text: `Version ${v.versionNo} waiting for approval`, due: null, href: `/costing/${s.id}?v=${v.versionNo}` });
   for (const p of input.packs) actions.push({ level: "LOW", area: "Tech pack", ref: p.styleNo, text: `Version ${p.versionNo} waiting for review`, due: null, href: `/versions/${p.id}` });
   for (const r of input.reminders) if (r.due <= addDays(now, 3)) actions.push({ level: r.due < now ? "HIGH" : "MEDIUM", area: "Reminder", ref: "", text: r.title, due: r.due, href: "/notifications", quick: { kind: "reminder", id: r.id, label: "Done" } });

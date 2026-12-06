@@ -167,3 +167,10 @@ export function scenarios(data: CostData, currency: string) {
   const fab = (by: Decimal) => ({ ...data, fabrics: data.fabrics.map((f) => ({ ...f, price: scale(f.price, by) })) });
   return { base: base.targetFob, profits, moves: [move("Fabric price +5%", fab(up)), move("Fabric price -5%", fab(down)), move("CM +10%", { ...data, cm: data.cm.map((l) => ({ ...l, amount: scale(l.amount, cmUp) })) })] };
 }
+
+/** Reads a saved calculator result as a costing consumption. The calculators already include wastage, so the costing line gets 0% wastage. */
+export function consumptionOf(results: { label: string; value: string }[]): { consumption: string; unit: string; basis: Basis } | null {
+  const r = results.find((x) => /^(yarn )?per (dozen|piece)$/i.test(x.label.trim()));
+  const m = r?.value.match(/^(\d+(?:\.\d+)?) ([A-Za-z]+)$/);
+  return r && m ? { consumption: m[1], unit: m[2], basis: /dozen/i.test(r.label) ? "DOZEN" : "PIECE" } : null;
+}
