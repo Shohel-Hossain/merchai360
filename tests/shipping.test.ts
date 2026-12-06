@@ -102,3 +102,15 @@ describe("costing extras", () => {
     expect(priceOverruns(order, input("5"))).toEqual([]);
   });
 });
+
+import { parseCostRows } from "@/lib/costing-import";
+describe("costing spreadsheet", () => {
+  it("reads lines and reports problems", () => {
+    const ok = parseCostRows([["Section", "Name"], ["Fabric", "Jersey", "12", "Dozen", "kg", "5", "5.5", "USD"], ["CM", "Sewing", "9", "dozen"]], "USD");
+    expect(ok.errors).toEqual([]);
+    expect(ok.lines.fabrics[0]).toMatchObject({ name: "Jersey", consumption: "12", basis: "DOZEN", price: "5.5" });
+    expect(ok.lines.cm[0]).toMatchObject({ amount: "9", currency: "USD" });
+    const bad = parseCostRows([["Wool", "x"], ["Trim", "Label", "abc"]], "USD");
+    expect(bad.errors).toHaveLength(2);
+  });
+});

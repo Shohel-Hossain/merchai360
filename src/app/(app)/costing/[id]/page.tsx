@@ -7,6 +7,7 @@ import { can } from "@/lib/permissions";
 import { SUMMARY_ROWS, type CostData, type CostResult } from "@/lib/costing";
 import { Badge, Flash, Table } from "@/components/ui";
 import { CostEditor } from "@/components/cost-editor";
+import { importCostLines } from "../../../mod/quick";
 import { costStatus } from "../../../mod/actions";
 
 export default async function Sheet({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -28,6 +29,7 @@ export default async function Sheet({ params, searchParams }: { params: Promise<
       <Link className="btn" href={`/email?template=costing`}>Costing email</Link></div>
     {s.versions.length > 1 && <form className="flex items-center gap-2 text-sm"><input type="hidden" name="v" value={v.versionNo} />Compare with<select className="input w-44" name="compare" defaultValue={sp.compare ?? ""}><option value="">—</option>{s.versions.filter((x) => x.id !== v.id).map((x) => <option key={x.id} value={x.versionNo}>v{x.versionNo} {x.label}</option>)}</select><button className="btn">Compare</button></form>}
     {a && other && <Table head={["Cost item", `v${other.versionNo} ${other.label}`, `v${v.versionNo} ${v.label}`, "Difference"]} empty="">{SUMMARY_ROWS.map(([l, g]) => { const x = g(a), y = g(b); return <tr key={l}><td>{l}</td><td>{x ?? "—"}</td><td>{y ?? "—"}</td><td>{x != null && y != null ? new Decimal(y).sub(x).toFixed(4) : "—"}</td></tr>; })}</Table>}
+    {can(u.role, "edit") && <form action={importCostLines} className="card flex flex-wrap items-end gap-2 p-3"><input type="hidden" name="sheetId" value={s.id} /><h2 className="w-full text-sm font-semibold">Fill from Excel <span className="font-normal text-slate-500">(adds the lines as a new draft version; <a className="text-accent" href="/api/costing-template">download template</a>)</span></h2><input className="input" type="file" name="file" accept=".xlsx,.csv" required aria-label="Costing file" /><button className="btn">Import</button></form>}
     <form action={`/api/costing/${v.id}`} className="card flex flex-wrap items-end gap-2 p-3"><input type="hidden" name="view" value="buyer" /><h2 className="w-full text-sm font-semibold">Quotation for the buyer <span className="font-normal text-slate-500">(price and specification only; no costs or profit)</span></h2>
       <label><span className="label">Valid until</span><input className="input" name="valid" type="date" /></label><label><span className="label">Lead time</span><input className="input" name="lead" placeholder="90 days after PO" /></label><label><span className="label">Payment terms</span><input className="input" name="terms" placeholder="LC at sight" /></label><label className="min-w-48 flex-1"><span className="label">Note</span><input className="input" name="note" /></label>
       <button className="btn-primary" name="format" value="pdf">PDF</button><button className="btn" name="format" value="xlsx">Excel</button></form>

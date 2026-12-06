@@ -9,6 +9,7 @@ import { automateOrder, describe } from "@/lib/automation";
 import { STAGES } from "@/lib/production";
 import { judge, MAJOR_AQL, plan, STAGES as INSPECTION } from "@/lib/aql";
 import { planImport, type ImportOrder } from "@/lib/order-import";
+import { parseCostRows } from "@/lib/costing-import";
 import { readSheets } from "@/lib/sheet-file";
 import { guestUpload } from "@/lib/guest-limits";
 import { blankFabric, computeCost, consumptionOf, sanitizeCost } from "@/lib/costing";
@@ -206,6 +207,32 @@ export async function applyCalculation(form: FormData) {
     const v = await db.costVersion.create({ data: { sheetId, versionNo: (last._max.versionNo ?? 0) + 1, label: "Revised", data: json(data), result: json(computeCost(data, sheet!.currency)), userName: user.name } });
     await audit(user, "costing.version", "CostSheet", sheetId, undefined, { versionNo: v.versionNo, from: `calculation ${calc!.title}` });
     go = `/costing/${sheetId}?v=${v.versionNo}&notice=${encodeURIComponent(`${same ? "Updated" : "Added"} "${name}": ${use!.consumption} ${use!.unit} per ${use!.basis === "DOZEN" ? "dozen" : "piece"}, wastage 0% because the calculator already includes it. Add the price.`)}`;
+  });
+  redirect(go);
+}
+
+/** Adds the lines of a spreadsheet to a costing as a new draft version. A line with the same name replaces the old one; nothing is deleted. */
+export async function importCostLines(form: FormData) {
+  const user = await requireUser("edit");
+  const sheetId = str(form, "sheetId", 40), back_ = `/costing/${sheetId}`;
+  let go = "";
+  await guard(back_, async () => {
+    const file = form.get("file"); need(file instanceof File && file.size, "Choose a file.");
+    const f = file as File; need(f.size <= 524288, "The file must be 512 KB or smaller.");
+    await guestUpload(user, 0);
+    const sheet = await db.costSheet.findFirst({ where: { id: sheetId, orgId: user.orgId }, include: { versions: { orderBy: { versionNo: "desc" }, take: 1 } } }); need(sheet && sheet.versions[0], "Costing not found.");
+    const rows = (await readSheets(f.name, new Uint8Array(await f.arrayBuffer())))[0].rows.slice(0, 301).map((r) => r.slice(0, 8));
+    const p = parseCostRows(rows, sheet!.currency);
+    need(!p.errors.length, p.errors.slice(0, 5).join(" ")); need(p.count, "No costing rows found.");
+    const data = sanitizeCost(sheet!.versions[0].data, sheet!.currency);
+    for (const k of ["fabrics", "trims", "cm", "embellishment", "commercial"] as const) {
+      const cur = data[k] as { name: string }[];
+      for (const l of p.lines[k] as { name: string }[]) { const i = cur.findIndex((x) => x.name.trim().toLowerCase() === l.name.toLowerCase()); if (i >= 0) cur[i] = l; else cur.push(l); }
+    }
+    const last = await db.costVersion.aggregate({ where: { sheetId }, _max: { versionNo: true } });
+    const v = await db.costVersion.create({ data: { sheetId, versionNo: (last._max.versionNo ?? 0) + 1, label: "Imported", data: json(data), result: json(computeCost(data, sheet!.currency)), userName: user.name } });
+    await audit(user, "costing.version", "CostSheet", sheetId, undefined, { versionNo: v.versionNo, from: `spreadsheet ${f.name}`, lines: p.count });
+    go = `/costing/${sheetId}?v=${v.versionNo}&notice=${encodeURIComponent(`Imported ${p.count} lines as a new draft version. Check the numbers before approving.`)}`;
   });
   redirect(go);
 }
