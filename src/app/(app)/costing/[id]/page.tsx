@@ -20,7 +20,7 @@ export default async function Sheet({ params, searchParams }: { params: Promise<
   const Act = ({ action, text, primary }: { action: string; text: string; primary?: boolean }) => <form action={costStatus}><input type="hidden" name="id" value={v.id} /><input type="hidden" name="sheetId" value={s.id} /><button className={primary ? "btn-primary" : "btn"} name="action" value={action}>{text}</button></form>;
   return <div className="space-y-4">
     <div><Link href="/costing" className="text-sm text-accent">← Costing</Link><h1 className="text-2xl font-semibold">{s.styleNo} <span className="text-slate-400">v{v.versionNo} {v.label}</span> <Badge value={v.status} /></h1><p className="text-sm text-slate-500">{[s.buyerName, s.productType, s.currency].filter(Boolean).join(" · ")} · saved by {v.userName}{v.approvedBy ? ` · approved by ${v.approvedBy}` : ""}</p></div>
-    <Flash error={sp.error} />
+    <Flash error={sp.error} notice={sp.notice} />
     <div className="flex flex-wrap items-center gap-2 text-sm">Versions: {s.versions.map((x) => <Link key={x.id} href={`?v=${x.versionNo}`} className={`rounded px-2 py-0.5 ${x.id === v.id ? "bg-navy text-white" : "bg-slate-200"}`}>v{x.versionNo} {x.label}</Link>)}
       {can(u.role, "edit") && (v.status === "DRAFT" || v.status === "REJECTED") && <Act action="submit" text="Submit for approval" />}
       {can(u.role, "approve") && v.status === "SUBMITTED" && <><Act action="approve" text="Approve" primary /><Act action="reject" text="Reject" /></>}

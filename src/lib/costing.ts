@@ -142,3 +142,28 @@ export function sanitizeCost(raw: unknown, currency: string): CostData {
     profitPct: s(x.profitPct), proposedFob: s(x.proposedFob), buyerTarget: s(x.buyerTarget), note: s(x.note) || base.note,
   };
 }
+
+/** Sum of the commercial lines charged as a percentage of FOB. */
+export const pctOfFob = (data: CostData) => data.commercial.filter((l) => l.type === "PCT_FOB" && NUM.test(l.value.trim())).reduce((s, l) => s.add(l.value.trim()), new Decimal(0));
+
+/** Profit and margin if the order is sold at `price`, using the saved cost. Null when the cost is incomplete or the price is not a number. */
+export function marginAt(data: CostData, result: CostResult, price: string) {
+  if (!result.fixedCost || !NUM.test(price.trim())) return null;
+  const p = new Decimal(price.trim());
+  if (p.isZero()) return null;
+  const profit = p.sub(result.fixedCost).sub(p.mul(pctOfFob(data)).div(100));
+  return { profit: fx4(profit), marginPct: profit.div(p).mul(100).toDecimalPlaces(2).toNumber() };
+}
+
+const scale = (v: string, by: Decimal) => (NUM.test(v.trim()) ? new Decimal(v.trim()).mul(by).toDecimalPlaces(4).toString() : v);
+/** What the calculated FOB would be at other profit levels, and how sensitive it is to fabric price and CM. All from the same cost engine. */
+export function scenarios(data: CostData, currency: string) {
+  const base = computeCost(data, currency);
+  if (!base.targetFob) return null;
+  const fob = (d: CostData) => computeCost(d, currency).targetFob;
+  const profits = ["5", "8", "10", "12", "15"].map((p) => ({ label: `${p}% profit`, fob: fob({ ...data, profitPct: p }) }));
+  const move = (label: string, d: CostData) => { const x = fob(d); return { label, fob: x, change: x ? new Decimal(x).sub(base.targetFob!).toFixed(4) : null }; };
+  const up = new Decimal("1.05"), down = new Decimal("0.95"), cmUp = new Decimal("1.1");
+  const fab = (by: Decimal) => ({ ...data, fabrics: data.fabrics.map((f) => ({ ...f, price: scale(f.price, by) })) });
+  return { base: base.targetFob, profits, moves: [move("Fabric price +5%", fab(up)), move("Fabric price -5%", fab(down)), move("CM +10%", { ...data, cm: data.cm.map((l) => ({ ...l, amount: scale(l.amount, cmUp) })) })] };
+}

@@ -10,7 +10,7 @@ export async function loadControl(orgId: string, userId: string, f: { buyerId?: 
     db.order.findMany({ where: { orgId, ...orderWhere }, include: { buyer: true, tna: true }, orderBy: { shipmentDate: "asc" } }),
     db.sample.findMany({ where: { orgId, ...(scoped ? { order: orderWhere } : {}) } }),
     db.booking.findMany({ where: { orgId, ...(scoped ? { order: orderWhere } : {}) } }),
-    db.costSheet.findMany({ where: { orgId }, select: { id: true, orderId: true, styleNo: true, versions: { select: { versionNo: true, status: true } } } }),
+    db.costSheet.findMany({ where: { orgId }, select: { id: true, orderId: true, styleNo: true, currency: true, versions: { select: { versionNo: true, status: true, data: true, result: true } } } }),
     db.techPackVersion.findMany({ where: { status: "REVIEW", techPack: { orgId } }, select: { id: true, versionNo: true, techPack: { select: { styleNumber: true } } } }),
     db.reminder.findMany({ where: { orgId, userId, done: false, due: { lte: new Date(today().getTime() + 14 * 86400000) } } }),
     db.productionEntry.findMany({ where: { orgId, ...(scoped ? { order: orderWhere } : {}) } }),

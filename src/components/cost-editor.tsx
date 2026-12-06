@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { blankFabric, CM_HEADS, COMM_HEADS, computeCost, EMB_HEADS, SUMMARY_ROWS, TRIM_HEADS, type CostData } from "@/lib/costing";
+import { blankFabric, CM_HEADS, COMM_HEADS, computeCost, EMB_HEADS, scenarios, SUMMARY_ROWS, TRIM_HEADS, type CostData } from "@/lib/costing";
 import { saveCostVersion } from "@/app/mod/actions";
 
 type Col = { k: string; l: string; w?: string; sel?: [string, string][] };
@@ -15,7 +15,7 @@ type Key = "fabrics" | "trims" | "cm" | "embellishment" | "commercial" | "rates"
 
 export function CostEditor({ sheetId, currency, initial, editable, canPreset }: { sheetId: string; currency: string; initial: CostData; editable: boolean; canPreset: boolean }) {
   const [d, setD] = useState<CostData>(initial), [label, setLabel] = useState("Revised"), [msg, setMsg] = useState(""), [busy, start] = useTransition();
-  const router = useRouter(), r = computeCost(d, currency);
+  const router = useRouter(), r = computeCost(d, currency), sc = scenarios(d, currency);
   const rows = (k: Key) => d[k] as unknown as Record<string, string>[];
   const set = (k: Key, v: Record<string, string>[]) => setD({ ...d, [k]: v } as CostData);
   const section = (title: string, k: Key, cols: Col[], heads: string[], make: (name: string) => Record<string, string>, res?: keyof typeof r.sections) => (
@@ -58,6 +58,9 @@ export function CostEditor({ sheetId, currency, initial, editable, canPreset }: 
         <div className="card p-3"><h3 className="mb-2 font-semibold">F. Summary ({currency} per piece)</h3>
           <dl className="space-y-1 text-sm">{SUMMARY_ROWS.map(([l, g]) => <div key={l} className="flex justify-between gap-2"><dt className="text-slate-500">{l}</dt><dd className="font-medium">{g(r) ?? "—"}</dd></div>)}</dl>
           <p className="mt-2 text-xs text-slate-500">Calculated FOB = {d.rules.profit === "ON_FOB" ? "cost before % charges ÷ (1 − (% charges + profit %))" : "cost before % charges × (1 + profit %) ÷ (1 − % charges)"}</p></div>
+        {sc && <div className="card p-3"><h3 className="mb-1 font-semibold">What if? ({currency} per piece)</h3><p className="mb-2 text-xs text-slate-500">Calculated FOB now {sc.base}. Live from the numbers on this page.</p>
+          <dl className="space-y-1 text-sm">{sc.profits.map((p) => <div key={p.label} className="flex justify-between gap-2"><dt className="text-slate-500">Quote for {p.label}</dt><dd className="font-medium">{p.fob ?? "—"}</dd></div>)}</dl>
+          <dl className="mt-2 space-y-1 border-t border-edge pt-2 text-sm">{sc.moves.map((m) => <div key={m.label} className="flex justify-between gap-2"><dt className="text-slate-500">{m.label}</dt><dd className="font-medium">{m.change == null ? "—" : `${Number(m.change) > 0 ? "+" : ""}${m.change} FOB`}</dd></div>)}</dl></div>}
         {r.missing.length > 0 && <div className="card border-amber-200 bg-amber-50 p-3 text-xs text-amber-800"><b>Missing inputs (nothing is assumed)</b><ul className="mt-1 list-disc pl-4">{r.missing.slice(0, 20).map((m) => <li key={m}>{m}</li>)}</ul></div>}
         {editable && <div className="card space-y-2 p-3"><select className="input" aria-label="Version label" value={label} onChange={(e) => setLabel(e.target.value)}><option>Original</option><option>Revised</option><option>Final</option></select>
           <button type="button" className="btn-primary w-full" disabled={busy} onClick={() => save(false)}>{busy ? "Saving…" : "Save as new version"}</button>

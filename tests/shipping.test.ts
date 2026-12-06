@@ -47,3 +47,26 @@ describe("LC and inspection flags", () => {
     expect(completable(step, { ...base, inspections: [{ stage: "FINAL", result: "PASS", date: now }] }, now)).toHaveLength(1);
   });
 });
+
+import { blankCost, computeCost, marginAt, scenarios } from "@/lib/costing";
+describe("costing checks", () => {
+  const data = blankCost("USD");
+  data.fabrics[0] = { ...data.fabrics[0], consumption: "12", basis: "DOZEN", unit: "kg", wastagePct: "0", price: "5", currency: "USD" };
+  data.cm = [{ name: "CM", amount: "12", basis: "DOZEN", currency: "USD" }];
+  data.commercial = [{ name: "Commission", type: "PCT_FOB", value: "5", basis: "PIECE", currency: "USD" }];
+  data.profitPct = "10";
+  const r = computeCost(data, "USD");
+  it("computes margin at an order price", () => {
+    // cost per piece 5 + 1 = 6; at price 8: 8 - 6 - 0.4 = 1.6 -> 20%
+    expect(marginAt(data, r, "8")).toEqual({ profit: "1.6000", marginPct: 20 });
+    expect(marginAt(data, r, "6")!.marginPct).toBeLessThan(0);
+    expect(marginAt(data, r, "abc")).toBeNull();
+  });
+  it("builds scenarios from the same engine", () => {
+    const s = scenarios(data, "USD")!;
+    expect(s.profits[0].fob).not.toBe(s.profits[4].fob);
+    expect(Number(s.moves[0].change)).toBeGreaterThan(0);
+    expect(Number(s.moves[1].change)).toBeLessThan(0);
+  });
+  it("gives no scenarios for an incomplete costing", () => expect(scenarios(blankCost("USD"), "USD")).toBeNull());
+});
