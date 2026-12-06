@@ -30,7 +30,7 @@ export default async function Record_({ params, searchParams }: { params: Promis
       <Flash error={sp.error} notice={sp.notice} />
       {r.model === "order" && row && <div className="flex flex-wrap gap-2">
         <Link className="btn-primary" href={`/tna/${id}`}>TNA calendar</Link><Link className="btn" href={`/samples/new?orderId=${id}&styleNo=${encodeURIComponent(String(row.styleNo))}`}>Add sample</Link><Link className="btn" href={`/bookings/new?orderId=${id}`}>Add booking</Link>
-        <Link className="btn" href={`/costing?orderId=${id}&styleNo=${encodeURIComponent(String(row.styleNo))}`}>Costing</Link><Link className="btn" href={`/documents?orderId=${id}`}>Attachments</Link>
+        <Link className="btn" href={`/costing?orderId=${id}&styleNo=${encodeURIComponent(String(row.styleNo))}`}>Costing</Link><Link className="btn" href={`/documents?orderId=${id}`}>Attachments</Link><Link className="btn" href={`/inspections?orderId=${id}`}>Inspection</Link><Link className="btn" href={`/shipment-docs?orderId=${id}`}>Packing list & invoice</Link>
         <a className="btn" href={`/api/report/order?id=${id}&format=pdf`}>Summary PDF</a><a className="btn" href={`/api/report/order?id=${id}&format=xlsx`}>Summary Excel</a>
         <span className="self-center text-sm">Total value: <b>{orderValue(row.quantity as number, row.unitPrice as string).toFixed(2)} {String(row.currency)}</b> · revision {String(row.revision)}</span>
       </div>}

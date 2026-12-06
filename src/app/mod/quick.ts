@@ -7,6 +7,7 @@ import { today, iso, parseDate } from "@/lib/dates";
 import { REOPENED } from "@/lib/tna-facts";
 import { automateOrder, describe } from "@/lib/automation";
 import { STAGES } from "@/lib/production";
+import { judge, MAJOR_AQL, plan, STAGES as INSPECTION } from "@/lib/aql";
 import { planImport, type ImportOrder } from "@/lib/order-import";
 import { readSheets } from "@/lib/sheet-file";
 import { guestUpload } from "@/lib/guest-limits";
@@ -129,4 +130,42 @@ export async function deleteProduction(form: FormData) {
     await audit(user, "production.delete", "order", orderId, x);
   });
   back(path, "Entry removed. TNA steps already ticked stay as they are; reopen them in the calendar if needed.", "notice");
+}
+
+export async function saveInspection(form: FormData) {
+  const user = await requireUser("edit");
+  const orderId = str(form, "orderId", 40), path = `/inspections?orderId=${encodeURIComponent(orderId)}`;
+  let note = "";
+  await guard(path, async () => {
+    const o = await db.order.findFirst({ where: { id: orderId, orgId: user.orgId } }); need(o, "Order not found.");
+    const date = parseDate(str(form, "date"), "Date"); need(date && date <= today(), "Pick a date that is not in the future.");
+    const stage = str(form, "stage", 12); need((INSPECTION as readonly string[]).includes(stage), "Choose the inspection stage.");
+    const majorAql = str(form, "majorAql", 4) as (typeof MAJOR_AQL)[number]; need(MAJOR_AQL.includes(majorAql), "Choose the AQL.");
+    const int = (k: string, label: string, blank?: number) => { const raw = str(form, k, 12); if (!raw && blank != null) return blank; need(/^\d{1,7}$/.test(raw), `${label} must be a whole number.`); return Number(raw); };
+    const lotSize = int("lotSize", "Lot size"); need(lotSize > 0, "Enter the lot size.");
+    let p = plan(lotSize, majorAql);
+    if (!p) {
+      p = { sampleSize: int("sampleSize", "Sample size"), majorAccept: int("majorAccept", "Major accept number"), minorAccept: int("minorAccept", "Minor accept number") };
+      need(p.sampleSize > 0 && p.sampleSize <= lotSize, "The sample size must be between 1 and the lot size.");
+    }
+    const found = { critical: int("critical", "Critical defects", 0), major: int("major", "Major defects", 0), minor: int("minor", "Minor defects", 0) };
+    need(user.role !== "GUEST" || (await db.inspection.count({ where: { orgId: user.orgId } })) < 1000, "The guest space is full.");
+    const result = judge({ ...found, ...p });
+    const x = await db.inspection.create({ data: { orgId: user.orgId, orderId, date: date!, stage, lotSize, majorAql, ...p, ...found, result, inspector: str(form, "inspector", 80), comments: str(form, "comments", 1000), userName: user.name } });
+    await audit(user, "inspection.add", "order", orderId, undefined, x);
+    const r = await automateOrder(user, orderId);
+    note = `Result: ${result}. Sample ${p.sampleSize} pcs, accept up to ${p.majorAccept} major and ${p.minorAccept} minor.${describe(r) ? ` Automatically: ${describe(r)}.` : ""}`;
+  });
+  back(path, note, "notice");
+}
+
+export async function deleteInspection(form: FormData) {
+  const user = await requireUser("edit");
+  const id = str(form, "id", 40), orderId = str(form, "orderId", 40), path = `/inspections?orderId=${encodeURIComponent(orderId)}`;
+  await guard(path, async () => {
+    const x = await db.inspection.findFirst({ where: { id, orderId, orgId: user.orgId } }); need(x, "Inspection not found.");
+    await db.inspection.delete({ where: { id } });
+    await audit(user, "inspection.delete", "order", orderId, x);
+  });
+  back(path, "Inspection removed.", "notice");
 }

@@ -7,6 +7,8 @@ AI workspace for garments merchandising: costing, consumption, tech pack analysi
 | Home page | Public introduction with logo and 3D illustrations, always shown first at `/`; the dashboard is at `/dashboard` |
 | Dashboard | Live control room (refreshes every minute): order health (red/amber/green with reasons), today's actions with draft-email links, KPIs, order tracker, 12-week shipment plan, sample pipeline, workload, profitability, AI daily briefing, Excel action list |
 | Follow-ups and import | Buyer and supplier chase messages written from records (WhatsApp, email, copy; never auto-sent); one-click "mark done"; 14-day calendar; orders imported from Excel/CSV with preview |
+| Quality inspection | AQL plans (level II, lots 151 to 35,000; others typed from your chart), automatic pass/fail, final-inspection TNA tick, failure flags |
+| Shipping | Draft packing list (cartons, CBM, weights) and commercial invoice from the order breakdown, PDF and Excel; LC register with shipment, expiry and value warnings |
 | Production | Daily cutting, sewing, finishing, packing and rejects; sewing-speed forecast (Fridays off); TNA ticks and delay flags |
 | Automation rules | Sample plan and resubmissions, requisitions drafted from approved costing, material and order status; each rule can be switched off in Settings |
 | Automation | A new order gets its TNA calendar; order status, bookings, samples and shipment tick matching TNA steps (matched by activity name, only when the step before is done; older data is caught up when the dashboard opens; reopened steps stay open). Never approves or sends anything |

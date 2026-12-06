@@ -403,6 +403,8 @@ model Order {
   samples         Sample[]
   bookings        Booking[]
   production      ProductionEntry[]
+  inspections     Inspection[]
+  lcs             LetterOfCredit[]
 
   @@unique([orgId, internalNo])
   @@index([orgId])
@@ -641,6 +643,51 @@ model ProductionEntry {
   packed    Int      @default(0)
   rejected  Int      @default(0)
   userName  String
+
+  @@index([orgId])
+  @@index([orderId])
+}
+
+model LetterOfCredit {
+  id             String    @id @default(cuid())
+  orgId          String
+  createdAt      DateTime  @default(now())
+  lcNo           String
+  orderId        String?
+  order          Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  bank           String    @default("")
+  currency       String
+  amount         Decimal   @db.Decimal(18, 4)
+  issueDate      DateTime? @db.Date
+  latestShipment DateTime  @db.Date
+  expiryDate     DateTime  @db.Date
+  status         String    @default("OPEN")
+  notes          String    @default("")
+
+  @@unique([orgId, lcNo])
+  @@index([orgId])
+}
+
+model Inspection {
+  id           String   @id @default(cuid())
+  orgId        String
+  createdAt    DateTime @default(now())
+  orderId      String
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  date         DateTime @db.Date
+  stage        String
+  lotSize      Int
+  sampleSize   Int
+  majorAql     String
+  majorAccept  Int
+  minorAccept  Int
+  critical     Int      @default(0)
+  major        Int      @default(0)
+  minor        Int      @default(0)
+  result       String
+  inspector    String   @default("")
+  comments     String   @default("")
+  userName     String
 
   @@index([orgId])
   @@index([orderId])

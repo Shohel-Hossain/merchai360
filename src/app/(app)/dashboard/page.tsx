@@ -25,7 +25,7 @@ import { Submit } from "@/components/submit";
 import { quickUpdate } from "../../mod/quick";
 
 const TONE = { RED: "red", AMBER: "amber", GREEN: "green" } as const;
-const AREAS = ["Production", "TNA", "Sample", "Material", "Costing", "Shipment", "Tech pack", "Reminder"];
+const AREAS = ["LC", "Inspection", "Production", "TNA", "Sample", "Material", "Costing", "Shipment", "Tech pack", "Reminder"];
 const TABS = [["today", "Today"], ["orders", "Orders"], ["followups", "Follow-ups"], ["analytics", "Analytics"]] as const;
 const KIND = { Ship: "border-red-500", Sample: "border-violet-500", Material: "border-amber-500", TNA: "border-indigo-500", Reminder: "border-slate-400" } as const;
 const TILES = [["New order", "/orders/new", "box"], ["Import Excel", "/import-orders", "chart"], ["New sample", "/samples/new", "tee"], ["New booking", "/bookings/new", "spool"], ["Production", "/production", "calendar"], ["Costing", "/costing", "coin"], ["Write email", "/email", "mail"]] as const;

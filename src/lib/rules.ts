@@ -21,7 +21,7 @@ export type BookingState = { id: string; materialType: string; status: string; r
 export type SampleState = { id: string; type: string; status: string; revision: number; styleNo: string; ownerId: string | null; submittedDate: Date | null; decisionDate: Date | null };
 export type OrderState = {
   id: string; styleNo: string; status: string; quantity: number; shipmentDate: Date; shippedDate: Date | null; merchandiserId: string | null;
-  tna: (Step & { id: string; notes: string })[]; samples: SampleState[]; bookings: BookingState[]; production: Entry[];
+  tna: (Step & { id: string; notes: string })[]; samples: SampleState[]; bookings: BookingState[]; production: Entry[]; inspections?: { stage: string; result: string; date: Date }[];
   costing: { versionNo: number; data: CostData } | null;
 };
 export type NewSample = { type: string; revision: number; requiredDate: Date; marker: { action: string; entityId: string }; styleNo: string; ownerId: string | null; comments: string };
@@ -85,7 +85,7 @@ export function planOrder(o: OrderState, settings: RuleSettings | undefined, don
     }
   }
   if (on("tna")) {
-    const facts: Facts = { status, shippedDate: o.shippedDate, samples: o.samples, bookings, production: o.production, quantity: o.quantity };
+    const facts: Facts = { status, shippedDate: o.shippedDate, samples: o.samples, bookings, production: o.production, quantity: o.quantity, inspections: o.inspections };
     plan.ticks = completable(o.tna, facts, now);
   }
   const cutting = o.production.some((p) => p.cut > 0) || o.tna.some((t) => /^cutting start$/i.test(t.name) && (t.status === "DONE" || plan.ticks.some((d) => d.seq === t.seq)));

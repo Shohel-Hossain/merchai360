@@ -16,7 +16,7 @@ export const describe = (r: Outcome) => [r.calendars && `${r.calendars} TNA cale
 async function states(c: Prisma.TransactionClient, orgId: string, ids?: string[]) {
   // One at a time: inside a transaction these share a single connection.
   const org = await c.organization.findUnique({ where: { id: orgId }, select: { settings: true } });
-  const orders = await c.order.findMany({ where: { orgId, status: { not: "CANCELLED" }, ...(ids ? { id: { in: ids } } : {}) }, include: { buyer: true, tna: { orderBy: { seq: "asc" } }, samples: true, bookings: true, production: true }, orderBy: { shipmentDate: "desc" }, take: 300 });
+  const orders = await c.order.findMany({ where: { orgId, status: { not: "CANCELLED" }, ...(ids ? { id: { in: ids } } : {}) }, include: { buyer: true, tna: { orderBy: { seq: "asc" } }, samples: true, bookings: true, production: true, inspections: true }, orderBy: { shipmentDate: "desc" }, take: 300 });
   const sheets = await c.costSheet.findMany({ where: { orgId, versions: { some: { status: "APPROVED" } } }, include: { versions: { where: { status: "APPROVED" }, orderBy: { versionNo: "desc" }, take: 1 } } });
   const markers = await c.auditLog.findMany({ where: { orgId, action: { in: ["auto.samples", "auto.bookings", "auto.resubmit"] }, entityId: { in: orders.flatMap((o) => [o.id, ...o.samples.map((s) => s.id)]) } }, select: { action: true, entityId: true } });
   const list = orders.map((o) => {

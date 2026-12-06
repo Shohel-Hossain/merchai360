@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { judge, plan } from "@/lib/aql";
+import { pack, readCarton } from "@/lib/packing";
+import { control, type Input } from "@/lib/control";
+import { completable } from "@/lib/tna-facts";
+import { addDays } from "@/lib/dates";
+
+const now = new Date("2026-12-06T00:00:00Z");
+
+describe("AQL", () => {
+  it("reads the level II plan at the band edges", () => {
+    expect(plan(500, "2.5")).toEqual({ sampleSize: 50, majorAccept: 3, minorAccept: 5 });
+    expect(plan(501, "2.5")).toEqual({ sampleSize: 80, majorAccept: 5, minorAccept: 7 });
+    expect(plan(6000, "1.5")).toEqual({ sampleSize: 200, majorAccept: 7, minorAccept: 14 });
+    expect(plan(35000, "2.5")).toEqual({ sampleSize: 315, majorAccept: 14, minorAccept: 21 });
+  });
+  it("does not guess outside the built-in range", () => expect([plan(150, "2.5"), plan(35001, "2.5"), plan(0, "2.5")]).toEqual([null, null, null]));
+  it("fails on one critical defect or one over the accept number", () => {
+    const base = { critical: 0, major: 5, minor: 7, majorAccept: 5, minorAccept: 7 };
+    expect([judge(base), judge({ ...base, major: 6 }), judge({ ...base, critical: 1 })]).toEqual(["PASS", "FAIL", "FAIL"]);
+  });
+});
+
+describe("packing", () => {
+  const c = readCarton({ perCarton: "24", length: "60", width: "40", height: "30", net: "6", gross: "7.5" });
+  it("numbers cartons and totals CBM", () => {
+    const p = pack([{ color: "Navy", sizes: [{ size: "M", qty: 100 }, { size: "L", qty: 48 }, { size: "XL", qty: 0 }] }], c);
+    expect(p.lines.map((l) => [l.from, l.to, l.loose])).toEqual([[1, 5, 4], [6, 7, 0]]);
+    expect([p.cartons, p.pieces, p.cbm, p.grossKg, p.partCartons]).toEqual([7, 148, "0.504", "52.5", 1]);
+  });
+  it("refuses missing carton figures", () => expect(() => readCarton({ perCarton: "24" })).toThrow(/length/));
+});
+
+describe("LC and inspection flags", () => {
+  const order = { id: "o", internalNo: "A", buyerPo: "P", styleNo: "S", status: "CONFIRMED", quantity: 1000, currency: "USD", unitPrice: "5", shipmentDate: addDays(now, 40), shippedDate: null, merchandiserId: null, buyerId: "b", buyer: { name: "B" }, tna: [] };
+  const input: Input = { orders: [order], samples: [], bookings: [], sheets: [], packs: [], reminders: [], lcs: [{ id: "l", lcNo: "LC1", orderId: "o", currency: "USD", amount: "4000", latestShipment: addDays(now, 30), expiryDate: addDays(now, 45), status: "OPEN" }], inspections: [{ orderId: "o", stage: "FINAL", result: "FAIL", date: addDays(now, -1) }] };
+  it("flags a ship date past the LC, a short amount and a failed inspection", () => {
+    const c = control(input, now);
+    expect(c.actions.filter((a) => a.area === "LC").map((a) => a.text).join()).toMatch(/amendment needed.*below the order value/);
+    expect(c.actions.some((a) => a.area === "Inspection" && a.level === "HIGH")).toBe(true);
+    expect(c.orders[0].light).toBe("RED");
+  });
+  it("clears a failure after a later pass", () => expect(control({ ...input, inspections: [...input.inspections!, { orderId: "o", stage: "FINAL", result: "PASS", date: now }] }, now).actions.some((a) => a.area === "Inspection")).toBe(false));
+  it("ticks final inspection only after a pass", () => {
+    const step = [{ seq: 1, name: "Final inspection", dependsOn: null, status: "PENDING" }], base = { status: "CONFIRMED", shippedDate: null, samples: [], bookings: [] };
+    expect(completable(step, { ...base, inspections: [{ stage: "FINAL", result: "FAIL", date: now }] }, now)).toEqual([]);
+    expect(completable(step, { ...base, inspections: [{ stage: "FINAL", result: "PASS", date: now }] }, now)).toHaveLength(1);
+  });
+});

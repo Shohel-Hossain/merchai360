@@ -1,12 +1,13 @@
 /** Declarative definitions for the record screens (list, search, form, validation). */
 export type Ref = "buyer" | "supplier" | "order" | "user" | "techPack";
 export type FieldSpec = { name: string; label: string; type: "text" | "textarea" | "email" | "int" | "decimal" | "date" | "currency" | "select" | "ref"; required?: boolean; options?: readonly string[]; ref?: Ref; list?: boolean; wide?: boolean };
-export type Resource = { model: "buyer" | "supplier" | "order" | "sample" | "quotation" | "booking"; title: string; one: string; fields: FieldSpec[]; search: string[]; titleField: string };
+export type Resource = { model: "buyer" | "supplier" | "order" | "sample" | "quotation" | "booking" | "letterOfCredit"; title: string; one: string; fields: FieldSpec[]; search: string[]; titleField: string };
 
 export const ORDER_STATUS = ["NEW", "CONFIRMED", "IN_PRODUCTION", "SHIPPED", "CLOSED", "CANCELLED"] as const;
 export const SAMPLE_TYPES = ["DEVELOPMENT", "PROTO", "FIT", "SIZE_SET", "PP", "TOP", "SHIPMENT", "PHOTO"] as const;
 export const SAMPLE_STATUS = ["REQUESTED", "IN_PROGRESS", "SUBMITTED", "APPROVED", "REJECTED"] as const;
 export const MATERIALS = ["YARN", "FABRIC", "TRIM", "ACCESSORY", "PACKAGING"] as const;
+export const LC_STATUS = ["OPEN", "USED", "CANCELLED"] as const;
 export const BOOKING_STATUS = ["REQUISITION", "BOOKED", "PARTIAL", "IN_HOUSE", "CANCELLED"] as const;
 
 const f = (name: string, label: string, type: FieldSpec["type"] = "text", o: Partial<FieldSpec> = {}): FieldSpec => ({ name, label, type, ...o });
@@ -32,6 +33,9 @@ export const RESOURCES: Record<string, Resource> = {
     f("orderId", "Order", "ref", { ref: "order", required: true, list: true }), f("materialType", "Material", "select", { options: MATERIALS, required: true, list: true }), f("item", "Item", "text", { required: true, list: true }), f("supplierId", "Supplier", "ref", { ref: "supplier", list: true }),
     f("requiredQty", "Required quantity", "decimal", { required: true, list: true }), f("bookedQty", "Booked quantity", "decimal", { required: true, list: true }), f("receivedQty", "Received (in-house)", "decimal", { required: true, list: true }), f("unit", "Unit", "text", { required: true, list: true }),
     f("price", "Price per unit", "decimal"), f("currency", "Currency", "currency"), f("status", "Status", "select", { options: BOOKING_STATUS, required: true, list: true }), f("bookingDate", "Booking date", "date"), f("expectedDate", "Expected in-house", "date", { list: true }), f("notes", "Notes", "textarea", { wide: true })] },
+  lcs: { model: "letterOfCredit", title: "Letters of credit", one: "LC", titleField: "lcNo", search: ["lcNo", "bank", "notes"], fields: [
+    f("lcNo", "LC number", "text", { required: true, list: true }), f("orderId", "Order", "ref", { ref: "order", list: true }), f("bank", "Issuing bank", "text", { list: true }), f("currency", "Currency", "currency", { required: true, list: true }), f("amount", "Amount", "decimal", { required: true, list: true }),
+    f("issueDate", "Issue date", "date"), f("latestShipment", "Latest shipment date", "date", { required: true, list: true }), f("expiryDate", "Expiry date", "date", { required: true, list: true }), f("status", "Status", "select", { options: LC_STATUS, required: true, list: true }), f("notes", "Notes (terms, documents required)", "textarea", { wide: true })] },
 };
 export const DEFAULTS: Record<string, string> = { status: "", revision: "1", bookedQty: "0", receivedQty: "0" };
 export const pretty = (s: string) => s.replace(/_/g, " ");

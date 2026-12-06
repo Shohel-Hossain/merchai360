@@ -48,6 +48,7 @@ export async function saveRecord(form: FormData) {
       need((data.quantity as number) > 0, "Enter at least one quantity in the color and size breakdown.");
       for (const k of ["deliveryDate", "shipmentDate"]) need(!data[k] || (data[k] as Date) >= (data.orderDate as Date), "Delivery and shipment dates cannot be before the order date.");
     }
+    if (r.model === "letterOfCredit") need((data.expiryDate as Date) >= (data.latestShipment as Date), "The expiry date cannot be before the latest shipment date.");
     if (r.model === "booking") need(!data.price === !data.currency, "Enter both price and currency, or neither.");
     const t = table(r.model);
     try {
@@ -67,7 +68,7 @@ export async function saveRecord(form: FormData) {
           await audit(user, "order.update", "order", id, old, data, tx);
         });
       } else { await t.update({ where: { id }, data }); await audit(user, `${r.model}.update`, r.model, id, old, data); }
-    } catch (e) { dup(e, `A ${r.one} with this ${r.titleField === "internalNo" ? "internal order number" : "name"} already exists.`); }
+    } catch (e) { dup(e, `A ${r.one} with this ${r.titleField === "internalNo" ? "internal order number" : r.titleField === "lcNo" ? "LC number" : "name"} already exists.`); }
   });
   // Follow-on automation never undoes a successful save.
   let note = "Saved.";
