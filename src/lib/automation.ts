@@ -19,9 +19,12 @@ async function states(c: Prisma.TransactionClient, orgId: string, ids?: string[]
   const orders = await c.order.findMany({ where: { orgId, status: { not: "CANCELLED" }, ...(ids ? { id: { in: ids } } : {}) }, include: { buyer: true, tna: { orderBy: { seq: "asc" } }, samples: true, bookings: true, production: true, inspections: true }, orderBy: { shipmentDate: "desc" }, take: 300 });
   const sheets = await c.costSheet.findMany({ where: { orgId, versions: { some: { status: "APPROVED" } } }, include: { versions: { where: { status: "APPROVED" }, orderBy: { versionNo: "desc" }, take: 1 } } });
   const markers = await c.auditLog.findMany({ where: { orgId, action: { in: ["auto.samples", "auto.bookings", "auto.resubmit"] }, entityId: { in: orders.flatMap((o) => [o.id, ...o.samples.map((s) => s.id)]) } }, select: { action: true, entityId: true } });
+  const tpIds = [...new Set(orders.map((o) => o.techPackId).filter((x): x is string => !!x))];
+  const bomVersions = tpIds.length ? await c.techPackVersion.findMany({ where: { techPackId: { in: tpIds }, status: "APPROVED" }, orderBy: { versionNo: "desc" }, select: { techPackId: true, versionNo: true, bomLines: { where: { status: "CONFIRMED" }, select: { item: true, category: true, consumption: true, wastagePct: true, unit: true, color: true } } } }) : [];
   const list = orders.map((o) => {
+    const bv = bomVersions.find((v) => v.techPackId === o.techPackId);
     const sheet = sheets.find((s) => s.orderId === o.id) ?? sheets.find((s) => !s.orderId && s.styleNo === o.styleNo && (!s.buyerName || s.buyerName.toLowerCase() === o.buyer.name.toLowerCase()));
-    const state: OrderState = { ...o, costing: sheet ? { versionNo: sheet.versions[0].versionNo, data: sheet.versions[0].data as unknown as CostData } : null };
+    const state: OrderState = { ...o, costing: sheet ? { versionNo: sheet.versions[0].versionNo, data: sheet.versions[0].data as unknown as CostData } : null, bom: bv && bv.bomLines.length ? { versionNo: bv.versionNo, lines: bv.bomLines } : null };
     return { order: o, state };
   });
   return { settings: (org?.settings as { automation?: RuleSettings } | null)?.automation, done: new Set(markers.map((m) => `${m.action}:${m.entityId}`)), list };

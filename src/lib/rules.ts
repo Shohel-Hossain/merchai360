@@ -9,7 +9,7 @@ import { pretty } from "./resources";
 export const RULES = [
   ["tna", "TNA calendar", "Create a calendar for new orders and tick steps that records prove."],
   ["samples", "Sample plan", "For a confirmed order with no samples, request proto, fit, size set, PP and TOP with due dates. A rejected sample gets its next revision."],
-  ["bookings", "Booking requisitions", "For a confirmed order with an approved costing and no bookings, draft fabric and trim requisitions with quantities."],
+  ["bookings", "Booking requisitions", "For a confirmed order with no bookings, draft fabric and trim requisitions with quantities from the approved costing, or from the approved tech pack BOM when there is no costing."],
   ["materials", "Material status", "Move a booking to booked, partial or in-house from its quantities."],
   ["status", "Order status", "Move an order to in production when cutting starts, and to shipped when a ship date is entered."],
 ] as const;
@@ -23,7 +23,10 @@ export type OrderState = {
   id: string; styleNo: string; status: string; quantity: number; shipmentDate: Date; shippedDate: Date | null; merchandiserId: string | null;
   tna: (Step & { id: string; notes: string })[]; samples: SampleState[]; bookings: BookingState[]; production: Entry[]; inspections?: { stage: string; result: string; date: Date }[];
   costing: { versionNo: number; data: CostData } | null;
+  /** Confirmed BOM lines of the approved tech pack. Used for requisitions only when there is no approved costing. */
+  bom?: { versionNo: number; lines: BomReq[] } | null;
 };
+export type BomReq = { item: string; category: string; consumption: { toString(): string } | null; wastagePct: { toString(): string } | null; unit: string; color: string };
 export type NewSample = { type: string; revision: number; requiredDate: Date; marker: { action: string; entityId: string }; styleNo: string; ownerId: string | null; comments: string };
 export type NewBooking = { materialType: "FABRIC" | "TRIM" | "PACKAGING"; item: string; requiredQty: string; unit: string; notes: string };
 
@@ -56,6 +59,20 @@ export function requisitions(c: NonNullable<OrderState["costing"]>, quantity: nu
   ].filter((x): x is NewBooking => !!x);
 }
 
+/** Requisitions from confirmed tech pack BOM lines. A line missing consumption, wastage or unit is left out, never guessed. */
+export function bomRequisitions(b: NonNullable<OrderState["bom"]>, quantity: number): NewBooking[] {
+  const out: NewBooking[] = [];
+  for (const l of b.lines) {
+    if (!l.item.trim() || !l.unit.trim() || l.consumption == null || l.wastagePct == null) continue;
+    const cons = new Decimal(l.consumption.toString()), w = new Decimal(l.wastagePct.toString());
+    if (cons.isZero()) continue;
+    const whole = /^(pc|pcs|piece|pieces|set|sets)$/i.test(l.unit.trim());
+    const qty = cons.mul(quantity).mul(w.div(100).add(1)).toDecimalPlaces(whole ? 0 : 2, Decimal.ROUND_UP);
+    out.push({ materialType: l.category === "FABRIC" ? "FABRIC" : l.category === "PACKAGING" ? "PACKAGING" : "TRIM", item: [l.item.trim(), l.color.trim()].filter(Boolean).join(", ").slice(0, 300), requiredQty: qty.toString(), unit: l.unit.trim().slice(0, 20), notes: `Drafted from approved tech pack v${b.versionNo} BOM: ${quantity} pcs × ${cons} ${l.unit.trim()} per piece + ${w}% wastage. Check before booking.` });
+  }
+  return out;
+}
+
 export type Plan = { calendar: boolean; bookingUpdates: { id: string; from: string; to: string }[]; newBookings: NewBooking[]; newSamples: NewSample[]; status: string | null; ticks: Done[] };
 export const hasWork = (p: Plan) => p.calendar || !!(p.bookingUpdates.length || p.newBookings.length || p.newSamples.length || p.status || p.ticks.length);
 
@@ -73,7 +90,7 @@ export function planOrder(o: OrderState, settings: RuleSettings | undefined, don
   let status = o.status;
   if (on("status") && o.shippedDate && OPEN.includes(status)) status = "SHIPPED";
   if (WORKING.includes(status)) {
-    if (on("bookings") && !o.bookings.length && o.costing && !done.has(`auto.bookings:${o.id}`)) plan.newBookings = requisitions(o.costing, o.quantity);
+    if (on("bookings") && !o.bookings.length && (o.costing || o.bom) && !done.has(`auto.bookings:${o.id}`)) plan.newBookings = o.costing ? requisitions(o.costing, o.quantity) : bomRequisitions(o.bom!, o.quantity);
     if (on("samples")) {
       const base = { styleNo: o.styleNo, ownerId: o.merchandiserId };
       if (!o.samples.length && !done.has(`auto.samples:${o.id}`)) {

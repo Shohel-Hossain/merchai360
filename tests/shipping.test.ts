@@ -140,3 +140,12 @@ describe("tech pack rules", () => {
     expect(s.rows).toEqual([["Chest", "cm", "+1 / -1", "54", "56"], ["Length", "cm", "+1 / -1", "70", ""]]);
   });
 });
+
+import { bomRequisitions } from "@/lib/rules";
+describe("requisitions from tech pack BOM", () => {
+  it("drafts complete lines only", () => {
+    const l = (item: string, consumption: string | null, wastagePct: string | null, category = "FABRIC", unit = "kg") => ({ item, category, consumption, wastagePct, unit, color: "" });
+    const r = bomRequisitions({ versionNo: 2, lines: [l("Jersey", "0.25", "5"), l("Label", "1", null, "TRIM", "pcs"), l("Poly", "1", "0", "PACKAGING", "pcs"), l("Zip", null, "3", "ACCESSORY", "pcs")] }, 1000);
+    expect(r.map((x) => [x.item, x.materialType, x.requiredQty])).toEqual([["Jersey", "FABRIC", "262.5"], ["Poly", "PACKAGING", "1000"]]);
+  });
+});
