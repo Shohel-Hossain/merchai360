@@ -114,3 +114,29 @@ describe("costing spreadsheet", () => {
     expect(bad.errors).toHaveLength(2);
   });
 });
+
+import { matchPack, measurementSheet, techPackActions, type TP, type TOrder } from "@/lib/techpack-rules";
+describe("tech pack rules", () => {
+  const now = new Date("2027-01-10T00:00:00Z"), day = (n: number) => new Date(now.getTime() + n * 86400000);
+  const o = (id: string, style: string, ship = 30, extra: Partial<TOrder> = {}): TOrder => ({ id, internalNo: id, styleNo: style, status: "CONFIRMED", shipmentDate: day(ship), buyer: { name: "Maple" }, ...extra });
+  const tp = (x: Partial<TP> = {}): TP => ({ id: "v1", techPackId: "t1", buyer: "maple", styleNo: "st-1", latestNo: 1, latestStatus: "APPROVED", approvedNo: 1, pending: 0, open: 0, unanswered: 0, ...x });
+  it("matches by link, or by a single style and buyer match", () => {
+    expect(matchPack(o("A", "ST-1"), [tp()])?.techPackId).toBe("t1");
+    expect(matchPack(o("A", "ST-1"), [tp(), tp({ techPackId: "t2" })])).toBeNull();
+    expect(matchPack(o("A", "OTHER", 30, { techPackId: "t2" }), [tp({ techPackId: "t2" })])?.techPackId).toBe("t2");
+  });
+  it("flags missing, unapproved, newer-than-approved and unanswered", () => {
+    expect(techPackActions([o("A", "NONE", 20)], [tp()], now)[0]).toMatchObject({ level: "HIGH" });
+    expect(techPackActions([o("A", "ST-1", 90)], [tp({ approvedNo: null, latestStatus: "REVIEW", pending: 4 })], now)[0].text).toMatch(/not approved/);
+    expect(techPackActions([o("A", "ST-1")], [tp({ latestNo: 3, approvedNo: 2 })], now)[0].text).toMatch(/Version 3 uploaded after v2/);
+    expect(techPackActions([o("A", "ST-1")], [tp({ unanswered: 2 })], now)[0].text).toMatch(/2 buyer questions/);
+    expect(techPackActions([o("A", "ST-1", 30, { status: "SHIPPED" })], [], now)).toEqual([]);
+    expect(techPackActions([o("A", "ST-1")], [tp()], now)).toEqual([]);
+  });
+  it("builds a size grid without inventing values", () => {
+    const m = (label: string, size: string, value: string) => ({ label, key: label, size, value, unit: "cm", tolPlus: "1", tolMinus: "1" });
+    const s = measurementSheet([m("Chest", "L", "56"), m("Chest", "M", "54"), m("Length", "M", "70")]);
+    expect(s.columns).toEqual(["Point of measure", "Unit", "Tolerance", "M", "L"]);
+    expect(s.rows).toEqual([["Chest", "cm", "+1 / -1", "54", "56"], ["Length", "cm", "+1 / -1", "70", ""]]);
+  });
+});

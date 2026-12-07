@@ -35,6 +35,7 @@ export default async function VersionPage({ params, searchParams }: { params: Pr
         <div className="flex flex-wrap gap-2">
           {can(u.role, "upload") && <Link className="btn" href={`/upload?techPack=${v.techPackId}`}>Upload new version</Link>}
           {versions.length > 1 && <Link className="btn" href={`/versions/${v.id}/compare`}>Compare versions</Link>}
+          <a className="btn" href={`/api/versions/${v.id}/export?format=xlsx&view=measurements`} title="Size-wise measurement table with tolerances">Measurement sheet</a>
           <a className="btn" href={`/api/versions/${v.id}/export?format=xlsx`}>Export Excel</a>
           <a className="btn" href={`/api/versions/${v.id}/export?format=pdf`}>Export PDF</a>
           {can(u.role, "upload") && aiConfigured() && !locked && <form action={analyzeVersion}><input type="hidden" name="versionId" value={v.id} /><button className="btn" title="Only possible before any AI entry has been reviewed. Manual entries are kept.">{v.model ? "Re-analyze" : `Analyze with ${aiLabel()}`}</button></form>}

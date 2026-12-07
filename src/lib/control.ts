@@ -1,6 +1,7 @@
 /** Merchandising control tower: pure rules, so every flag on the dashboard can be explained and tested. */
 import { addDays, diffDays, iso } from "./dates";
 import { riskOf } from "./tna";
+import { techPackActions, type TP } from "./techpack-rules";
 import { computeCost, marginAt, type CostData, type CostResult } from "./costing";
 import { progress, type Entry } from "./production";
 import { UNDATED } from "./tna-facts";
@@ -9,7 +10,7 @@ import { pretty } from "./resources";
 type D = Date | null;
 export type COrder = {
   id: string; internalNo: string; buyerPo: string; styleNo: string; status: string; quantity: number; currency: string; unitPrice: { toString(): string };
-  shipmentDate: Date; shippedDate: D; merchandiserId: string | null; buyerId: string; buyer: { name: string };
+  shipmentDate: Date; shippedDate: D; merchandiserId: string | null; buyerId: string; buyer: { name: string }; techPackId?: string | null;
   tna: { id?: string; seq: number; name: string; planned: Date; actual: D; dependsOn: number | null; status: string; notes?: string | null }[];
 };
 export type CSample = { id: string; orderId: string | null; styleNo: string; type: string; status: string; requiredDate: D; submittedDate: D; decisionDate?: D; revision: number };
@@ -17,7 +18,7 @@ export type CBooking = { price?: { toString(): string } | null; currency?: strin
 export type CSheet = { id: string; orderId: string | null; styleNo: string; currency?: string; versions: { versionNo: number; status: string; data?: unknown; result?: unknown }[] };
 export type CInspection = { orderId: string; stage: string; result: string; date: Date };
 export type CLc = { id: string; lcNo: string; orderId: string | null; currency: string; amount: { toString(): string }; latestShipment: Date; expiryDate: Date; status: string };
-export type Input = { inspections?: CInspection[]; lcs?: CLc[]; production?: Entry[]; orders: COrder[]; samples: CSample[]; bookings: CBooking[]; sheets: CSheet[]; packs: { id: string; styleNo: string; versionNo: number }[]; reminders: { id: string; title: string; due: Date }[] };
+export type Input = { inspections?: CInspection[]; lcs?: CLc[]; production?: Entry[]; orders: COrder[]; samples: CSample[]; bookings: CBooking[]; sheets: CSheet[]; packs: { id: string; styleNo: string; versionNo: number }[]; techPacks?: TP[]; reminders: { id: string; title: string; due: Date }[] };
 
 export type Level = "HIGH" | "MEDIUM" | "LOW";
 export type Action = { level: Level; area: "LC" | "Inspection" | "Production" | "TNA" | "Sample" | "Material" | "Costing" | "Shipment" | "Tech pack" | "Reminder"; ref: string; text: string; due: D; href: string; email?: string; quick?: { kind: "tna" | "sample" | "reminder" | "costing"; id: string; label: string } };
@@ -162,6 +163,7 @@ export function control(input: Input, now: Date) {
   for (const o of open) for (const x of priceOverruns(o, input)) actions.push({ level: x.after != null && x.after < 0 ? "HIGH" : "MEDIUM", area: "Costing", ref: o.internalNo, text: `${x.item} booked at ${x.booked} ${x.currency}, costed at ${x.costed} (+${Math.round((x.booked / x.costed - 1) * 1000) / 10}%)${x.before != null && x.after != null ? `: margin ${x.before}% to ${x.after}%` : ""}`, due: null, href: `/bookings/${x.id}` });
   for (const s of input.sheets) for (const v of s.versions) if (v.status === "SUBMITTED") actions.push({ level: "MEDIUM", area: "Costing", ref: s.styleNo, text: `Version ${v.versionNo} waiting for approval`, due: null, href: `/costing/${s.id}?v=${v.versionNo}` });
   for (const p of input.packs) actions.push({ level: "LOW", area: "Tech pack", ref: p.styleNo, text: `Version ${p.versionNo} waiting for review`, due: null, href: `/versions/${p.id}` });
+  if (input.techPacks) actions.push(...techPackActions(open, input.techPacks, now));
   for (const r of input.reminders) if (r.due <= addDays(now, 3)) actions.push({ level: r.due < now ? "HIGH" : "MEDIUM", area: "Reminder", ref: "", text: r.title, due: r.due, href: "/notifications", quick: { kind: "reminder", id: r.id, label: "Done" } });
   const lr = { HIGH: 0, MEDIUM: 1, LOW: 2 };
   actions.sort((a, b) => lr[a.level] - lr[b.level] || +(a.due ?? addDays(now, 999)) - +(b.due ?? addDays(now, 999)));

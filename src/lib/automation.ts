@@ -33,6 +33,12 @@ export async function automateOrder(user: User, orderId: string): Promise<Outcom
     // The lock stops two screens opened at the same moment from creating the same records twice.
     await tx.$executeRaw`select pg_advisory_xact_lock(hashtext(${orderId}))`;
     const out = none(), now = today();
+    // Link the order to its tech pack when exactly one has the same style and buyer. A person can still change the link.
+    const ord = await tx.order.findFirst({ where: { id: orderId, orgId: user.orgId }, select: { techPackId: true, styleNo: true, buyer: { select: { name: true } } } });
+    if (ord && !ord.techPackId) {
+      const m = await tx.techPack.findMany({ where: { orgId: user.orgId, styleNumber: { equals: ord.styleNo.trim(), mode: "insensitive" }, buyerName: { equals: ord.buyer.name.trim(), mode: "insensitive" } }, select: { id: true } });
+      if (m.length === 1) { await tx.order.update({ where: { id: orderId }, data: { techPackId: m[0].id } }); await audit(user, "order.auto-link-techpack", "order", orderId, undefined, { techPackId: m[0].id }, tx); }
+    }
     let s = await states(tx, user.orgId, [orderId]);
     if (!s.list.length) return out;
     let { order: o, state } = s.list[0];

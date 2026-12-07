@@ -3,6 +3,8 @@ import { audit } from "@/lib/audit";
 import { exportData } from "@/lib/export/data";
 import { toExcel } from "@/lib/export/excel";
 import { toPdf } from "@/lib/export/pdf";
+import { measurementSheet } from "@/lib/techpack-rules";
+import { fileResponse } from "@/lib/export/respond";
 import { safeName, TYPES } from "@/lib/files";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -12,6 +14,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!d) return Response.json({ error: "Not found" }, { status: 404 });
   const format = new URL(req.url).searchParams.get("format");
   if (format !== "xlsx" && format !== "pdf") return Response.json({ error: "format must be xlsx or pdf" }, { status: 400 });
+  if (new URL(req.url).searchParams.get("view") === "measurements") {
+    if (!d.measurements.length) return Response.json({ error: "This tech pack has no measurements yet." }, { status: 400 });
+    const sec = measurementSheet(d.measurements), title = `${d.v.techPack.styleNumber} v${d.v.versionNo} measurement sheet${d.v.status === "APPROVED" ? "" : " (DRAFT, not approved)"}`;
+    await audit(user, "export", "TechPackVersion", d.v.id, undefined, { format, view: "measurements" });
+    return fileResponse(title, [sec], format);
+  }
   const body = format === "xlsx" ? await toExcel(d) : await toPdf(d);
   await audit(user, "export", "TechPackVersion", d.v.id, undefined, { format });
   const name = safeName(`${d.v.techPack.styleNumber} v${d.v.versionNo}.${format}`);
