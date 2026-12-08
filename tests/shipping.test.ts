@@ -127,8 +127,9 @@ describe("tech pack rules", () => {
   });
   it("flags missing, unapproved, newer-than-approved and unanswered", () => {
     expect(techPackActions([o("A", "NONE", 20)], [tp()], now)[0]).toMatchObject({ level: "HIGH" });
+    expect(techPackActions([o("A", "NONE", 40)], [tp()], now)[0]).toMatchObject({ level: "MEDIUM" });
     expect(techPackActions([o("A", "ST-1", 90)], [tp({ approvedNo: null, latestStatus: "REVIEW", pending: 4 })], now)[0].text).toMatch(/not approved/);
-    expect(techPackActions([o("A", "ST-1")], [tp({ latestNo: 3, approvedNo: 2 })], now)[0].text).toMatch(/Version 3 uploaded after v2/);
+    expect(techPackActions([o("A", "ST-1")], [tp({ latestNo: 3, approvedNo: 2 })], now)[0].text).toMatch(/v3 came after approved v2/);
     expect(techPackActions([o("A", "ST-1")], [tp({ unanswered: 2 })], now)[0].text).toMatch(/2 buyer questions/);
     expect(techPackActions([o("A", "ST-1", 30, { status: "SHIPPED" })], [], now)).toEqual([]);
     expect(techPackActions([o("A", "ST-1")], [tp()], now)).toEqual([]);

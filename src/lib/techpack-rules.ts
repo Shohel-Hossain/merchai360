@@ -18,14 +18,14 @@ export function techPackActions(orders: TOrder[], tps: TP[], now: Date): TAction
   const out: TAction[] = [], seen = new Set<string>();
   for (const o of orders) {
     if (["SHIPPED", "CANCELLED", "CLOSED"].includes(o.status)) continue;
-    const days = diffDays(o.shipmentDate, now), soon = o.shipmentDate <= addDays(now, 45);
+    const days = diffDays(o.shipmentDate, now), soon = o.shipmentDate <= addDays(now, 21);
     const t = matchPack(o, tps), ref = o.internalNo;
-    if (!t) { out.push({ level: soon ? "HIGH" : "MEDIUM", area: "Tech pack", ref, text: `No tech pack for style ${o.styleNo}: upload it`, due: o.shipmentDate, href: `/upload` }); continue; }
+    if (!t) { out.push({ level: soon ? "HIGH" : "MEDIUM", area: "Tech pack", ref, text: `No tech pack for ${o.styleNo}: upload it`, due: o.shipmentDate, href: `/upload` }); continue; }
     if (seen.has(t.techPackId)) continue;
     seen.add(t.techPackId);
     const href = `/versions/${t.id}`;
-    if (t.approvedNo == null) out.push({ level: soon ? "HIGH" : "MEDIUM", area: "Tech pack", ref, text: `Specifications not approved yet (v${t.latestNo}, ${t.pending} entries to review, ${t.open} open issues); shipment in ${days} days`, due: o.shipmentDate, href });
-    else if (t.latestNo > t.approvedNo) out.push({ level: "HIGH", area: "Tech pack", ref, text: `Version ${t.latestNo} uploaded after v${t.approvedNo} was approved: review the changes, then recheck the BOM and costing`, due: null, href });
+    if (t.approvedNo == null) out.push({ level: soon ? "HIGH" : "MEDIUM", area: "Tech pack", ref, text: `Tech pack v${t.latestNo} not approved (${t.pending} to review, ${t.open} issues), ship in ${days}d`, due: o.shipmentDate, href });
+    else if (t.latestNo > t.approvedNo) out.push({ level: "HIGH", area: "Tech pack", ref, text: `Tech pack v${t.latestNo} came after approved v${t.approvedNo}: review it, then recheck BOM and costing`, due: null, href });
     if (t.unanswered > 0) out.push({ level: "LOW", area: "Tech pack", ref, text: `${t.unanswered} buyer question${t.unanswered > 1 ? "s" : ""} without an answer`, due: null, href: `${href}?tab=questions` });
   }
   return out;
