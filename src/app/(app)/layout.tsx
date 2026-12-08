@@ -23,9 +23,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const quick = can(u.role, "edit") ? QUICK.filter(([, h]) => h !== "/upload" || can(u.role, "upload")) : [];
   return (
     <div className="min-h-screen md:flex">
-      <aside className="hidden border-b border-edge bg-white p-3 md:sticky md:top-0 md:block md:h-screen md:w-52 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r">
-        <Link href="/" title="Home page" className="block px-1 py-1"><Logo size={30} /></Link>
-        <p className="mb-2 truncate px-2 text-xs text-slate-500">{u.org.name}</p>
+      <aside className="hidden border-b border-white/10 p-3 text-slate-200 md:sticky md:top-0 md:block md:h-screen md:w-52 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r-0 side">
+        <Link href="/" title="Home page" className="block px-1 py-1 text-white"><Logo size={30} /></Link>
+        <p className="mb-3 truncate px-2 text-xs text-slate-400">{u.org.name}</p>
         <NavLinks items={nav} />
       </aside>
       <div className="min-w-0 flex-1">
