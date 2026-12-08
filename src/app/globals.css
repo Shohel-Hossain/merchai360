@@ -11,3 +11,5 @@ body { background: var(--color-canvas); color: var(--color-navy); font-family: u
   .table th { @apply bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
   .table td { @apply border-t border-edge px-3 py-2 align-top; }
 }
+
+@media (max-width: 767px) { .btn, .btn-primary { min-height: 2.5rem; } .input { min-height: 2.5rem; font-size: 16px; } }

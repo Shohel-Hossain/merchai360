@@ -59,21 +59,21 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return <div className="space-y-5">
     <Flash notice={sp.notice ?? (did ? `Updated automatically: ${did}.` : undefined)} error={sp.error} />
-    <header className="desk p-6 md:p-8">
-      <div className="relative z-10 flex flex-wrap items-start justify-between gap-6">
+    <header className="desk p-4 sm:p-6 md:p-8">
+      <div className="relative z-10 flex flex-wrap items-start justify-between gap-4 sm:gap-6">
         <div className="max-w-2xl"><p className="text-sm text-indigo-200">{day(now)} {now.getUTCFullYear()}, Dhaka</p>
-          <h1 className="display mt-1 text-3xl font-semibold md:text-4xl">{greeting}{u.role === "GUEST" ? "" : `, ${u.name.split(" ")[0]}`}</h1>
-          <p className="display mt-2 text-xl text-indigo-100">{headline}</p>
+          <h1 className="display mt-1 text-2xl font-semibold sm:text-3xl md:text-4xl">{greeting}{u.role === "GUEST" ? "" : `, ${u.name.split(" ")[0]}`}</h1>
+          <p className="display mt-1 text-lg text-indigo-100 sm:mt-2 sm:text-xl">{headline}</p>
           {first && <p className="mt-2 text-sm text-indigo-200">Start here: <Link className="font-medium text-white underline underline-offset-4" href={first.href}>{[first.ref, first.text].filter(Boolean).join(": ")}</Link></p>}</div>
-        <dl className="grid grid-cols-3 gap-2 text-center">{([["Red orders", k.red, "text-red-300"], ["Amber", k.amber, "text-amber-300"], ["On track", k.green, "text-emerald-300"]] as const).map(([l, n, cls]) => <div key={l} className="rounded-xl bg-white/10 px-4 py-3"><dd className={`display text-3xl font-semibold ${cls}`}>{n}</dd><dt className="text-xs text-indigo-100">{l}</dt></div>)}</dl>
+        <dl className="grid w-full grid-cols-3 gap-2 text-center sm:w-auto">{([["Red orders", k.red, "text-red-300"], ["Amber", k.amber, "text-amber-300"], ["On track", k.green, "text-emerald-300"]] as const).map(([l, n, cls]) => <div key={l} className="rounded-xl bg-white/10 px-2 py-2 sm:px-4 sm:py-3"><dd className={`display text-2xl font-semibold sm:text-3xl ${cls}`}>{n}</dd><dt className="text-xs text-indigo-100">{l}</dt></div>)}</dl>
       </div>
     </header>
 
-    {edit && <nav aria-label="Quick actions" className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-7">{TILES.map(([l, h, icon]) => <Link key={h} href={h} className="tile card flex flex-col items-center gap-1 p-3 text-center text-sm font-medium hover:border-accent"><Icon3D name={icon} size={46} />{l}</Link>)}</nav>}
+    {edit && <nav aria-label="Quick actions" className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-7">{TILES.map(([l, h, icon]) => <Link key={h} href={h} className="tile card flex w-24 shrink-0 snap-start flex-col items-center gap-1 p-2 text-center text-xs font-medium hover:border-accent sm:w-auto sm:p-3 sm:text-sm"><Icon3D name={icon} size={38} />{l}</Link>)}</nav>}
 
     <div className="flex flex-wrap items-center justify-between gap-3"><Live at={new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka" })} />
-      <form className="flex flex-wrap gap-2"><input type="hidden" name="tab" value={tab} /><select className="input w-40" name="buyerId" aria-label="Buyer filter" defaultValue={buyerId} key={`b${buyerId}`}><option value="">All buyers</option>{buyers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-        <select className="input w-44" name="ownerId" aria-label="Merchandiser filter" defaultValue={ownerId} key={`o${ownerId}`}><option value="">All merchandisers</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select><button className="btn">Filter</button></form></div>
+      <form className="flex w-full gap-2 sm:w-auto"><input type="hidden" name="tab" value={tab} /><select className="input min-w-0 flex-1 sm:w-40 sm:flex-none" name="buyerId" aria-label="Buyer filter" defaultValue={buyerId} key={`b${buyerId}`}><option value="">All buyers</option>{buyers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+        <select className="input min-w-0 flex-1 sm:w-44 sm:flex-none" name="ownerId" aria-label="Merchandiser filter" defaultValue={ownerId} key={`o${ownerId}`}><option value="">All staff</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select><button className="btn">Filter</button></form></div>
 
     <nav aria-label="Dashboard sections" className="flex gap-1 overflow-x-auto border-b border-edge">{TABS.map(([key, label]) => <Link key={key} scroll={false} href={link({ tab: key, area: "" })} aria-current={tab === key ? "page" : undefined} className={`display whitespace-nowrap border-b-2 px-2.5 py-2 text-sm font-semibold sm:px-4 sm:text-base ${tab === key ? "border-accent text-accent" : "border-transparent text-slate-500 hover:text-navy"}`}>{label}{counts[key] ? <span className="ml-1.5 rounded-full bg-slate-200 px-1.5 text-xs text-navy">{counts[key]}</span> : null}</Link>)}</nav>
 
@@ -90,10 +90,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     return <div className="space-y-5">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section className="min-w-0 space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="display text-lg font-semibold">To do</h2>
-          <nav className="flex flex-wrap gap-1" aria-label="Task type">{["", ...AREAS].map((a) => { const n = a ? c.actions.filter((x) => x.area === a).length : c.actions.length; return (!a || n > 0) && <Link key={a} scroll={false} href={link({ area: a, all: "" })} className={`rounded-full border px-3 py-1 text-xs ${area === a ? "border-accent bg-indigo-50 font-semibold text-accent" : "border-edge bg-white"}`}>{a || "All"} {n}</Link>; })}</nav></div>
-          <ul className="card divide-y divide-edge">{list.slice(0, limit).map((a, i) => <li key={`${a.area}${a.ref}${a.text}${i}`} className={`flex flex-wrap items-center gap-x-4 gap-y-2 border-l-4 px-4 py-3 ${a.level === "HIGH" ? "border-l-red-500" : a.level === "MEDIUM" ? "border-l-amber-400" : "border-l-slate-300"}`}>
-            <div className="min-w-52 flex-1"><div className="font-medium">{a.text}</div><div className="text-xs text-slate-500">{[a.level === "HIGH" ? "Urgent" : a.level === "MEDIUM" ? "Soon" : "Later", a.area, a.ref, iso(a.due)].filter(Boolean).join(", ")}</div></div>
-            <div className="flex flex-wrap items-center gap-2">{quick(a)}{edit && a.email && <Link className="btn" href={a.email}>Draft email</Link>}<Link className="btn" href={a.href}>Open</Link></div></li>)}
+          <nav className="-mx-3 flex gap-1 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="Task type">{["", ...AREAS].map((a) => { const n = a ? c.actions.filter((x) => x.area === a).length : c.actions.length; return (!a || n > 0) && <Link key={a} scroll={false} href={link({ area: a, all: "" })} className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs ${area === a ? "border-accent bg-indigo-50 font-semibold text-accent" : "border-edge bg-white"}`}>{a || "All"} {n}</Link>; })}</nav></div>
+          <ul className="card divide-y divide-edge">{list.slice(0, limit).map((a, i) => <li key={`${a.area}${a.ref}${a.text}${i}`} className={`flex flex-wrap items-center gap-x-4 gap-y-2 border-l-4 px-3 py-3 sm:px-4 ${a.level === "HIGH" ? "border-l-red-500" : a.level === "MEDIUM" ? "border-l-amber-400" : "border-l-slate-300"}`}>
+            <div className="min-w-0 flex-1 sm:min-w-52"><div className="break-words font-medium leading-snug">{a.text}</div><div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500"><b className={a.level === "HIGH" ? "text-red-700" : a.level === "MEDIUM" ? "text-amber-700" : ""}>{a.level === "HIGH" ? "Urgent" : a.level === "MEDIUM" ? "Soon" : "Later"}</b><span>{a.area}</span>{a.ref && <span>{a.ref}</span>}{a.due && <span>Due {iso(a.due)}</span>}</div></div>
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">{quick(a)}{edit && a.email && <Link className="btn" href={a.email}>Draft email</Link>}<Link className="btn" href={a.href}>Open</Link></div></li>)}
             {!list.length && <li className="p-8 text-center text-sm text-slate-500">Nothing needs action right now.</li>}</ul>
           {list.length > limit && <Link scroll={false} className="text-sm text-accent" href={link({ all: "1" })}>Show all {list.length}</Link>}</section>
         <aside className="min-w-0 space-y-4">
@@ -103,7 +103,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </aside>
       </div>
       <section className="space-y-2"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="display text-lg font-semibold">Next 14 days</h2><p className="flex flex-wrap gap-3 text-xs text-slate-600">{Object.entries(KIND).map(([l, cls]) => <span key={l} className={`border-l-4 pl-1.5 ${cls}`}>{l}</span>)}</p></div>
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-7">{days.map((d, i) => { const list = events.filter((e) => e.date === iso(d)); return <div key={i} className={`card min-h-24 min-w-0 p-2 ${i === 0 ? "border-accent ring-1 ring-accent" : ""} ${list.length ? "" : "hidden md:block"}`}>
+        <div className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1 md:mx-0 md:grid md:grid-cols-7 md:overflow-visible md:px-0">{days.map((d, i) => { const list = events.filter((e) => e.date === iso(d)); return <div key={i} className={`card min-h-24 w-44 shrink-0 snap-start p-2 md:w-auto md:min-w-0 ${i === 0 ? "border-accent ring-1 ring-accent" : ""} ${list.length ? "" : "hidden md:block"}`}>
           <h3 className="text-xs font-semibold text-slate-600">{i === 0 ? "Today" : day(d)}</h3>
           <ul className="mt-1 space-y-1">{list.slice(0, 4).map((e, j) => <li key={j}><Link href={e.href} title={`${e.kind}: ${e.ref} ${e.text}`} className={`block border-l-4 pl-1.5 text-xs hover:bg-slate-50 ${KIND[e.kind]}`}><b className="block truncate">{e.ref || e.kind}</b><span className="line-clamp-2 text-slate-600">{e.text}</span></Link></li>)}
             {list.length > 4 && <li className="text-xs text-slate-500">+{list.length - 4} more</li>}</ul></div>; })}</div>
