@@ -14,7 +14,7 @@ export default async function Inspections({ searchParams }: { searchParams: Prom
   const orders = await db.order.findMany({ where: { orgId: u.orgId, status: { not: "CANCELLED" } }, include: { buyer: true, inspections: { orderBy: [{ date: "desc" }, { createdAt: "desc" }] } }, orderBy: { shipmentDate: "desc" }, take: 200 });
   const o = orders.find((x) => x.id === sp.orderId) ?? orders.find((x) => ["CONFIRMED", "IN_PRODUCTION"].includes(x.status)) ?? orders[0];
   return <div className="space-y-5">
-    <div><h1 className="text-2xl font-semibold">Quality inspection (AQL)</h1><p className="max-w-2xl text-sm text-slate-600">Enter the lot size and the defective pieces found. Sample size, accept numbers and pass or fail are worked out for you. A passed final inspection ticks the TNA step; a failure is flagged on the dashboard.</p></div>
+    <div><h1 className="page-title text-2xl font-semibold">Quality inspection (AQL)</h1><p className="max-w-2xl text-sm text-slate-600">Enter the lot size and the defective pieces found. Sample size, accept numbers and pass or fail are worked out for you. A passed final inspection ticks the TNA step; a failure is flagged on the dashboard.</p></div>
     <Flash notice={sp.notice} error={sp.error} />
     {!o ? <p className="card p-8 text-center text-sm text-slate-500">No orders yet. <Link className="text-accent" href="/orders/new">Add an order</Link> first.</p> : <>
       <form className="flex flex-wrap items-end gap-2"><label className="min-w-60"><span className="label">Order</span><select className="input" name="orderId" defaultValue={o.id} key={o.id}>{orders.map((x) => <option key={x.id} value={x.id}>{x.internalNo}, {x.buyer.name}, {x.styleNo}</option>)}</select></label><button className="btn">Show</button></form>

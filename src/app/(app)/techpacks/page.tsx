@@ -16,7 +16,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ q
   const stats = [["Styles", packs.length], ["Approved", latest.filter((v) => v.status === "APPROVED").length], ["Entries awaiting review", latest.reduce((a, v) => a + v._count.items, 0)], ["Open issues", latest.reduce((a, v) => a + v._count.issues, 0)]];
   return (
     <>
-      <h1 className="mb-4 text-2xl font-semibold">Tech packs</h1>
+      <h1 className="mb-4 page-title text-2xl font-semibold">Tech packs</h1>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">{stats.map(([l, n]) => <div key={l} className="card p-4"><div className="text-2xl font-semibold">{n}</div><div className="text-xs text-slate-500">{l}</div></div>)}</div>
       <form className="mb-3 flex max-w-md gap-2"><input className="input" name="q" defaultValue={q} placeholder="Search buyer, style or title" /><button className="btn">Search</button></form>
       <Table head={["Style", "Buyer", "Title", "Latest", "Status", "To review", "Open issues"]} empty={q ? "No matching tech packs." : "No tech packs yet. Use Upload to add one."}>

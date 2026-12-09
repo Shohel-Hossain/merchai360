@@ -22,7 +22,7 @@ export default async function ShipmentDocs({ searchParams }: { searchParams: Pro
   }
   const query = new URLSearchParams(Object.entries(q).filter((x): x is [string, string] => !!x[1] && x[0] !== "make")).toString();
   return <div className="space-y-5">
-    <div><h1 className="text-2xl font-semibold">Packing list and invoice</h1><p className="max-w-2xl text-sm text-slate-600">Made from the order&apos;s color and size breakdown. These are drafts: check them against the actual cartons and your LC before using them.</p></div>
+    <div><h1 className="page-title text-2xl font-semibold">Packing list and invoice</h1><p className="max-w-2xl text-sm text-slate-600">Made from the order&apos;s color and size breakdown. These are drafts: check them against the actual cartons and your LC before using them.</p></div>
     {!o ? <p className="card p-8 text-center text-sm text-slate-500">No orders yet. <Link className="text-accent" href="/orders/new">Add an order</Link> first.</p> :
       <form className="card space-y-3 p-4" key={o.id}><input type="hidden" name="make" value="1" />
         <label className="block max-w-md"><span className="label">Order</span><select className="input" name="orderId" defaultValue={o.id}>{orders.map((x) => <option key={x.id} value={x.id}>{x.internalNo}, {x.buyer.name}, {x.quantity} pcs</option>)}</select></label>

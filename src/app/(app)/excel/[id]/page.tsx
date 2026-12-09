@@ -16,7 +16,7 @@ export default async function Workbook({ params, searchParams }: { params: Promi
   const other = sp.compare ? await db.workbook.findFirst({ where: { id: sp.compare, orgId: u.orgId } }) : null;
   const diff = other ? compareSheets((other.sheets as unknown as Sheet[])[0], sheets[0]) : null;
   const errors = sheets.flatMap((s) => findErrors(s).map((e) => ({ ...e, sheet: s.name })));
-  return <div className="space-y-4"><div><Link href="/excel" className="text-sm text-accent">← Excel Assistant</Link><h1 className="text-2xl font-semibold">{w.name}</h1></div><Flash error={sp.error} notice={sp.notice} />
+  return <div className="space-y-4"><div><Link href="/excel" className="text-sm text-accent">← Excel Assistant</Link><h1 className="page-title text-2xl font-semibold">{w.name}</h1></div><Flash error={sp.error} notice={sp.notice} />
     <div className="flex flex-wrap items-center gap-2"><form action={cleanWorkbook}><input type="hidden" name="id" value={id} /><button className="btn">Clean data (makes a copy)</button></form><a className="btn" href={`/api/excel/${id}`}>Export Excel</a>
       <form className="flex gap-2"><select className="input w-64" name="compare" aria-label="Compare with" defaultValue={sp.compare ?? ""}><option value="">Compare with…</option>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select><button className="btn">Compare first sheets</button></form></div>
     {diff && other && <><h2 className="font-semibold">Changes from {other.name} to this file ({diff.changes.length})</h2><p className="text-xs text-slate-500">Rows matched by {diff.byKey ? "the first column" : "row number (first column values are not unique)"}.</p>

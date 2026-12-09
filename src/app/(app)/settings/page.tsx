@@ -8,7 +8,7 @@ import { changePassword, saveAutomation, saveSettings } from "../../mod/actions"
 import { enabled, RULES, type RuleSettings } from "@/lib/rules";
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const u = await requireUser(), sp = await searchParams, s = u.org.settings as OrgSettings, mgr = can(u.role, "approve");
-  return <div className="max-w-2xl space-y-4"><h1 className="text-2xl font-semibold">Settings</h1><Flash error={sp.error} notice={sp.notice} />
+  return <div className="max-w-2xl space-y-4"><h1 className="page-title text-2xl font-semibold">Settings</h1><Flash error={sp.error} notice={sp.notice} />
     <div className="flex gap-2">{can(u.role, "manageUsers") && <Link className="btn" href="/team">Team & roles</Link>}{can(u.role, "viewAudit") && <Link className="btn" href="/audit">Audit log</Link>}<Link className="btn" href="/tna/templates">TNA templates</Link></div>
     <form action={saveSettings} className="card space-y-3 p-4"><h2 className="font-semibold">Organization and currency rates</h2><fieldset disabled={!mgr} className="space-y-3">
       <label className="block"><span className="label">Organization name</span><input className="input" name="orgName" defaultValue={u.org.name} /></label>

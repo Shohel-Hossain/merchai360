@@ -31,7 +31,7 @@ export default async function List({ params, searchParams }: { params: Promise<{
   return (
     <>
       <SectionTabs current={key} />
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-semibold">{r.title}</h1>{can(u.role, "edit") && <Link className="btn-primary" href={`/${key}/new`}>New {r.one}</Link>}</div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h1 className="page-title text-2xl font-semibold">{r.title}</h1>{can(u.role, "edit") && <Link className="btn-primary" href={`/${key}/new`}>New {r.one}</Link>}</div>
       <Flash error={sp.error} notice={sp.notice} />
       <form className="mb-3 flex flex-wrap gap-2">
         <input className="input max-w-xs" name="q" defaultValue={q} placeholder="Search" />

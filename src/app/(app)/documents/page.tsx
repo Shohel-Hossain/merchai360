@@ -16,7 +16,7 @@ export default async function Docs({ searchParams }: { searchParams: Promise<Rec
   ]);
   const groups = new Map<string, typeof docs>();
   for (const d of docs) groups.set(d.groupKey, [...(groups.get(d.groupKey) ?? []), d].sort((a, b) => b.versionNo - a.versionNo));
-  return <div className="space-y-4"><h1 className="text-2xl font-semibold">Documents</h1><Flash error={sp.error} />
+  return <div className="space-y-4"><h1 className="page-title text-2xl font-semibold">Documents</h1><Flash error={sp.error} />
     {can(u.role, "upload") && <form action={uploadDocument} className="card flex flex-wrap items-end gap-2 p-3">
       <label><span className="label">File (PDF, DOCX, XLSX, CSV, TXT, JPG, PNG; {maxUploadBytes() / 1048576} MB)</span><input className="input" type="file" name="file" required /></label>
       <label><span className="label">Title</span><input className="input" name="title" /></label>

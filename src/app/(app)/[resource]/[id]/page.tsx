@@ -26,7 +26,7 @@ export default async function Record_({ params, searchParams }: { params: Promis
   const title = isNew ? `New ${r.one}` : String(row![r.titleField]);
   return (
     <div className="max-w-5xl space-y-4">
-      <div><Link href={`/${key}`} className="text-sm text-accent">← {r.title}</Link><h1 className="text-2xl font-semibold">{title}</h1></div>
+      <div><Link href={`/${key}`} className="text-sm text-accent">← {r.title}</Link><h1 className="page-title text-2xl font-semibold">{title}</h1></div>
       <Flash error={sp.error} notice={sp.notice} />
       {r.model === "order" && row && <div className="flex flex-wrap gap-2">
         <Link className="btn-primary" href={`/tna/${id}`}>TNA calendar</Link><Link className="btn" href={`/samples/new?orderId=${id}&styleNo=${encodeURIComponent(String(row.styleNo))}`}>Add sample</Link><Link className="btn" href={`/bookings/new?orderId=${id}`}>Add booking</Link>

@@ -28,7 +28,7 @@ export default async function VersionPage({ params, searchParams }: { params: Pr
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm text-slate-500">{v.techPack.buyerName} · {v.techPack.title}</p>
-          <h1 className="text-2xl font-semibold">{v.techPack.styleNumber} <span className="text-slate-400">v{v.versionNo}</span> <Badge value={v.status} /> {v.isDemo && <Badge tone="amber">Demo data, not live AI output</Badge>}</h1>
+          <h1 className="page-title text-2xl font-semibold">{v.techPack.styleNumber} <span className="text-slate-400">v{v.versionNo}</span> <Badge value={v.status} /> {v.isDemo && <Badge tone="amber">Demo data, not live AI output</Badge>}</h1>
           <p className="mt-1 text-sm"><a className="text-accent hover:underline" href={`/api/versions/${v.id}/file`} target="_blank">{v.fileName}</a> · {pending} awaiting review · {open} open issues</p>
           <p className="mt-1 flex gap-1 text-sm">Versions: {versions.map((x) => <Link key={x.id} href={`/versions/${x.id}?tab=${tab}`} className={`rounded px-2 ${x.id === v.id ? "bg-navy text-white" : "bg-slate-200"}`}>v{x.versionNo}</Link>)}</p>
         </div>

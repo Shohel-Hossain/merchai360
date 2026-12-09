@@ -15,7 +15,7 @@ export default async function Production({ searchParams }: { searchParams: Promi
   const orders = await db.order.findMany({ where: { orgId: u.orgId, status: { in: ["NEW", "CONFIRMED", "IN_PRODUCTION"] } }, include: { buyer: true, production: { orderBy: [{ date: "desc" }, { createdAt: "desc" }] } }, orderBy: { shipmentDate: "asc" } });
   const o = orders.find((x) => x.id === sp.orderId) ?? orders[0];
   return <div className="space-y-5">
-    <div><h1 className="text-2xl font-semibold">Production follow-up</h1><p className="max-w-2xl text-sm text-slate-600">Enter each day&apos;s figures. The finish date is forecast from recent sewing speed, matching TNA steps tick by themselves, and delays show on the dashboard.</p></div>
+    <div><h1 className="page-title text-2xl font-semibold">Production follow-up</h1><p className="max-w-2xl text-sm text-slate-600">Enter each day&apos;s figures. The finish date is forecast from recent sewing speed, matching TNA steps tick by themselves, and delays show on the dashboard.</p></div>
     <Flash notice={sp.notice} error={sp.error} />
     {!o ? <p className="card p-8 text-center text-sm text-slate-500">No running orders. <Link className="text-accent" href="/orders/new">Add an order</Link> first.</p> : <>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{orders.map((x) => { const p = progress(x.production, x.quantity, now); return <Link key={x.id} href={`/production?orderId=${x.id}`} aria-current={x.id === o.id ? "true" : undefined} className={`card min-w-0 p-3 ${x.id === o.id ? "border-accent ring-1 ring-accent" : ""}`}>

@@ -18,7 +18,7 @@ export default async function Compare({ params, searchParams }: { params: Promis
   const groups = [["MEASUREMENT", "Measurement changes"], ["FIELD", "Specification changes"], ["BOM", "BOM changes"]];
   return (
     <div className="space-y-4">
-      <div><Link className="text-sm text-accent" href={`/versions/${v.id}`}>← Back to {v.techPack.styleNumber} v{v.versionNo}</Link><h1 className="text-2xl font-semibold">v{from.versionNo} → v{to.versionNo}</h1></div>
+      <div><Link className="text-sm text-accent" href={`/versions/${v.id}`}>← Back to {v.techPack.styleNumber} v{v.versionNo}</Link><h1 className="page-title text-2xl font-semibold">v{from.versionNo} → v{to.versionNo}</h1></div>
       <div className="flex gap-2 text-sm">Compare with: {others.map((o) => <Link key={o.id} href={`?with=${o.id}`} className={`rounded px-2 ${o.id === other.id ? "bg-navy text-white" : "bg-slate-200"}`}>v{o.versionNo}</Link>)}</div>
       <p className="text-sm text-slate-500">Includes entries not yet reviewed; rejected entries are left out. Check unconfirmed changes against both files.</p>
       {groups.map(([k, title]) => { const rows = changes.filter((c) => c.kind === k); return (

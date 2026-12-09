@@ -12,7 +12,7 @@ export default async function Upload({ searchParams }: { searchParams: Promise<{
   const ai = aiConfigured();
   return (
     <div className="max-w-xl">
-      <h1 className="mb-4 text-2xl font-semibold">{pack ? `New version of ${pack.styleNumber}` : "Upload tech pack"}</h1>
+      <h1 className="mb-4 page-title text-2xl font-semibold">{pack ? `New version of ${pack.styleNumber}` : "Upload tech pack"}</h1>
       <Flash error={sp.error} />
       <form action={uploadTechPack} className="card space-y-3 p-5">
         {pack ? <input type="hidden" name="techPackId" value={pack.id} /> : <>

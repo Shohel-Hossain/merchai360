@@ -19,7 +19,7 @@ export default async function OrderTna({ params, searchParams }: { params: Promi
   const x = (d: Date) => (diffDays(d, min) / span) * 100;
   const edit = can(u.role, "edit");
   return <div className="space-y-4">
-    <div><Link href={`/orders/${o.id}`} className="text-sm text-accent">← Order {o.internalNo}</Link><h1 className="text-2xl font-semibold">TNA: {o.styleNo}</h1><p className="text-sm text-slate-500">{o.buyer.name} · shipment {iso(o.shipmentDate)}</p></div>
+    <div><Link href={`/orders/${o.id}`} className="text-sm text-accent">← Order {o.internalNo}</Link><h1 className="page-title text-2xl font-semibold">TNA: {o.styleNo}</h1><p className="text-sm text-slate-500">{o.buyer.name} · shipment {iso(o.shipmentDate)}</p></div>
     <Flash error={sp.error} />
     {edit && <form action={generateTna} className="card flex flex-wrap items-end gap-2 p-3"><input type="hidden" name="orderId" value={o.id} />
       <label><span className="label">Template (dates count back from shipment)</span><select className="input w-72" name="templateId"><option value="">Standard starting template</option>{templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>

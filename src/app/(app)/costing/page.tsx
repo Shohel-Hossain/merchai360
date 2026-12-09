@@ -14,7 +14,7 @@ export default async function Costing({ searchParams }: { searchParams: Promise<
     db.techPackVersion.findMany({ where: { techPack: { orgId: u.orgId }, bomLines: { some: {} } }, include: { techPack: true }, omit: { fileData: true } }),
   ]);
   return <>
-    <h1 className="mb-4 text-2xl font-semibold">Costing</h1><Flash error={sp.error} notice={sp.notice} />
+    <h1 className="mb-4 page-title text-2xl font-semibold">Costing</h1><Flash error={sp.error} notice={sp.notice} />
     {can(u.role, "edit") && <form action={createSheet} className="card mb-4 flex flex-wrap items-end gap-2 p-3">
       <label><span className="label">Style no. *</span><input className="input" name="styleNo" required defaultValue={sp.styleNo} /></label>
       <label><span className="label">Buyer</span><input className="input" name="buyerName" /></label>
