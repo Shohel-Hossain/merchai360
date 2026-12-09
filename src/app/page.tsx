@@ -31,7 +31,6 @@ export default async function HomePage() {
             <h1>From tech pack to shipment, on one table.</h1>
             <p>The merchandising workspace for Bangladesh garment teams: costing, consumption, TNA, samples and buyer email, kept together for every style.</p>
             <div className="w-actions">{enter}<a href="#journey" className="w-btn w-ghost">See how an order moves</a></div>
-            <p className="w-bn" lang="bn">বাংলা বা Banglish-এ লিখুন, বায়ারের জন্য ইংরেজি ইমেইলের খসড়া নিন।</p>
           </div>
           <Tilt className="w-stage">
             <div className="w-scene">

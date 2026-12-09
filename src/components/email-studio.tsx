@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { TEMPLATES } from "@/lib/emails";
+import { TEMPLATES, TEMPLATE_GROUPS } from "@/lib/emails";
 import { emailAi, saveEmail } from "@/app/mod/actions";
 
 type Draft = { id: string; subject: string; body: string; to: string; template: string };
@@ -15,7 +15,7 @@ export function EmailStudio({ initial, ai, saved }: { initial: Draft; ai: boolea
   const apply = () => { const m = out.match(/^\s*\**Subject:\**\s*(.+)\n+([\s\S]*)$/i); setD(m ? { ...d, subject: m[1].trim(), body: m[2].trim() } : { ...d, body: out }); setOut(""); };
   return <div className="grid gap-4 xl:grid-cols-2">
     <div className="card space-y-2 p-4">
-      <label className="block"><span className="label">Template</span><select className="input" value={d.template} onChange={(e) => { const t = TEMPLATES.find((x) => x.id === e.target.value); if (t && d.body.trim() && !confirm("Replace the current text with the template?")) return; setD(t ? { ...d, template: t.id, subject: t.subject, body: t.body } : { ...d, template: "" }); }}><option value="">Blank</option>{TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+      <label className="block"><span className="label">Template</span><select className="input" value={d.template} onChange={(e) => { const t = TEMPLATES.find((x) => x.id === e.target.value); if (t && d.body.trim() && !confirm("Replace the current text with the template?")) return; setD(t ? { ...d, template: t.id, subject: t.subject, body: t.body } : { ...d, template: "" }); }}><option value="">Blank</option>{TEMPLATE_GROUPS.map(([g, ids]) => <optgroup key={g} label={g}>{ids.map((id) => TEMPLATES.find((t) => t.id === id)).filter((t): t is (typeof TEMPLATES)[number] => !!t).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>)}{(() => { const rest = TEMPLATES.filter((t) => !TEMPLATE_GROUPS.some(([, ids]) => ids.includes(t.id))); return rest.length ? <optgroup label="Other">{rest.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup> : null; })()}</select></label>
       <label className="block"><span className="label">To</span><input className="input" value={d.to} onChange={(e) => setD({ ...d, to: e.target.value })} /></label>
       <label className="block"><span className="label">Subject</span><input className="input" value={d.subject} onChange={(e) => setD({ ...d, subject: e.target.value })} /></label>
       <label className="block"><span className="label">Body</span><textarea className="input" rows={18} value={d.body} onChange={(e) => setD({ ...d, body: e.target.value })} /></label>
@@ -31,7 +31,7 @@ export function EmailStudio({ initial, ai, saved }: { initial: Draft; ai: boolea
     </div>
     <div className="card h-fit space-y-2 p-4"><h2 className="font-semibold">AI writing assistant</h2>
       {!ai && <p className="rounded bg-amber-50 p-2 text-sm text-amber-800">AI is off: no API key on the server. Templates and editing still work.</p>}
-      <label className="block"><span className="label">Instructions (Bangla, Banglish or English) / requested tone</span><textarea className="input" rows={3} value={ins} onChange={(e) => setIns(e.target.value)} placeholder="যেমন: বায়ারকে জানাও শিপমেন্ট ৫ দিন পিছাবে" /></label>
+      <label className="block"><span className="label">Instructions in plain words / requested tone</span><textarea className="input" rows={3} value={ins} onChange={(e) => setIns(e.target.value)} placeholder="যেমন: বায়ারকে জানাও শিপমেন্ট ৫ দিন পিছাবে" /></label>
       <label className="block"><span className="label">Buyer email or conversation (for write, reply, summarize, action items)</span><textarea className="input" rows={6} value={source} onChange={(e) => setSource(e.target.value)} /></label>
       <div className="flex flex-wrap gap-2">{ACTIONS.map(([a, l]) => <button key={a} type="button" className="btn" disabled={!ai || busy} onClick={() => run(a)}>{l}</button>)}</div>
       {busy && <p className="text-sm text-slate-500">Working…</p>}

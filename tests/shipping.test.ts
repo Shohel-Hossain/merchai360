@@ -150,3 +150,16 @@ describe("requisitions from tech pack BOM", () => {
     expect(r.map((x) => [x.item, x.materialType, x.requiredQty])).toEqual([["Jersey", "FABRIC", "262.5"], ["Poly", "PACKAGING", "1000"]]);
   });
 });
+
+import { TEMPLATES, TEMPLATE_GROUPS } from "@/lib/emails";
+describe("email templates", () => {
+  it("has unique ids, every template in a group, and no Bangla", () => {
+    const ids = TEMPLATES.map((t) => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const grouped = TEMPLATE_GROUPS.flatMap(([, g]) => g);
+    expect(grouped.filter((g) => !ids.includes(g))).toEqual([]);
+    expect(ids.filter((i) => !grouped.includes(i))).toEqual([]);
+    expect(new Set(grouped).size).toBe(grouped.length);
+    for (const t of TEMPLATES) expect(t.subject + t.body).not.toMatch(/[ঀ-৿]/);
+  });
+});
