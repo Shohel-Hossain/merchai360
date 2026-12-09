@@ -1,3 +1,5 @@
+import { OrderReview } from "@/components/order-review";
+import { aiConfigured } from "@/lib/ai/provider";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -65,6 +67,7 @@ async function OrderPanels({ id, orgId, editable }: { id: string; orgId: string;
   const tl = tpk?.versions[0], ta = tpk?.versions.find((v) => v.status === "APPROVED");
   return <>
     <div className="card flex flex-wrap items-center gap-2 p-3 text-sm"><h2 className="font-semibold">Tech pack</h2>{tl ? <><Link className="text-accent" href={`/versions/${tl.id}`}>{tpk!.styleNumber} v{tl.versionNo}</Link><Badge value={tl.status} />{ta && ta.versionNo < tl.versionNo && <span className="text-amber-700">Approved is v{ta.versionNo}: review v{tl.versionNo}</span>}{!ta && <span className="text-slate-500">Not approved yet</span>}</> : <><span className="text-slate-500">None found for this style.</span><Link className="btn" href="/upload">Upload tech pack</Link></>}</div>
+    {editable && <OrderReview orderId={id} ai={aiConfigured()} />}
     {editable && <form action={duplicateOrder} className="card flex flex-wrap items-end gap-2 p-3"><input type="hidden" name="id" value={id} /><label><span className="label">Duplicate this order as</span><input className="input" name="internalNo" placeholder="New internal order no." required /></label><button className="btn">Duplicate</button></form>}
     <h2 className="font-semibold">Samples</h2><Table head={["Type", "Status", "Required", "Submitted"]} empty="No samples.">{samples.map((s) => <tr key={s.id}><td><Link className="text-accent" href={`/samples/${s.id}`}>{pretty(s.type)}</Link></td><td><Badge value={s.status}>{pretty(s.status)}</Badge></td><td>{iso(s.requiredDate)}</td><td>{iso(s.submittedDate)}</td></tr>)}</Table>
     <h2 className="font-semibold">Materials</h2><Table head={["Item", "Required", "Received", "Status"]} empty="No bookings.">{bookings.map((b) => <tr key={b.id}><td><Link className="text-accent" href={`/bookings/${b.id}`}>{b.item}</Link></td><td>{b.requiredQty.toString()} {b.unit}</td><td>{b.receivedQty.toString()}</td><td>{pretty(b.status)}</td></tr>)}</Table>

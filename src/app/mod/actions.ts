@@ -400,3 +400,17 @@ export async function changePassword(form: FormData) {
   });
   back("/settings", "Password changed.", "notice");
 }
+
+/** An AI draft review of one order from its recorded health, steps, materials and margin. It reads records and changes nothing. */
+export async function orderReview(orderId: string, lang: "en" | "bn"): Promise<{ text?: string; error?: string }> {
+  try {
+    const user = await requireUser("edit");
+    const c = control(await loadControl(user.orgId, user.id, {}), today());
+    const h = c.orders.find((x) => x.order.id === String(orderId).slice(0, 40));
+    if (!h) return { error: "This order is not open or was not found." };
+    const data = JSON.stringify({ date: iso(today()), order: h.order.internalNo, buyer: h.order.buyer.name, style: h.order.styleNo, quantity: h.order.quantity, daysToShip: h.daysLeft, health: h.light, reasons: h.reasons, nextStep: h.next, margin: h.margin ?? null, targetMargin: h.targetMargin ?? null,
+      actions: c.actions.filter((a) => a.ref === h.order.internalNo).slice(0, 25).map((a) => ({ priority: a.level, area: a.area, what: a.text, date: iso(a.due) })) });
+    const language = lang === "bn" ? "Write in Bangla, keeping garments terms, order numbers and figures in English." : "Write in plain English.";
+    return { text: await askAi(user, "order-review", `You are a senior garments merchandising manager reviewing one order. Using only the data given: 1) one line on whether the order is safe, 2) the main risks and why, 3) the next three actions in order, 4) what to ask the buyer or suppliers. If a figure is missing, say it is missing; never invent dates, prices or quantities. Be short. ${language}`, [{ role: "user", content: data }]) };
+  } catch (e) { console.error(e); return { error: message(e) }; }
+}
