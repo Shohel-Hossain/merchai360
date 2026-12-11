@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import { alerts } from "@/lib/reports";
+import { alertCount } from "@/lib/reports";
 import { Palette } from "@/components/palette";
 import { NavLinks } from "@/components/nav";
 import { MobileNav } from "@/components/mobile-nav";
@@ -16,7 +16,7 @@ const QUICK: [string, string][] = [["New order", "/orders/new"], ["Import orders
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
-  const count = (await alerts(u.orgId, u.id)).length;
+  const count = await alertCount(u.orgId, u.id);
   // Read-only users do not see the workspaces that create content, or the quick actions.
   const hidden = can(u.role, "edit") ? [] : ["/copilot", "/email", "/excel"];
   const nav = NAV.filter(([h]) => !hidden.includes(h));

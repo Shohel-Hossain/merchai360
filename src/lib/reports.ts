@@ -109,6 +109,16 @@ export async function orderSummary(id: string, orgId: string): Promise<{ title: 
 }
 
 /** Cached per request: the header count and the dashboard list come from the same queries. */
+const recent = new Map<string, { at: number; n: number }>();
+/** The header bell count is recomputed at most every 20 seconds per person: it runs on every page. The lists themselves are never delayed. */
+export async function alertCount(orgId: string, userId: string) {
+  const key = `${orgId}:${userId}`, hit = recent.get(key);
+  if (hit && Date.now() - hit.at < 20000) return hit.n;
+  const n = (await alerts(orgId, userId)).length;
+  if (recent.size > 500) recent.clear();
+  recent.set(key, { at: Date.now(), n });
+  return n;
+}
 export const alerts = cache(async (orgId: string, userId: string) => {
   const now = today(), soon = new Date(now.getTime() + 14 * 86400000);
   const open = ["NEW", "CONFIRMED", "IN_PRODUCTION"] as const;

@@ -239,7 +239,7 @@ export async function costStatus(form: FormData) {
     await db.costVersion.update({ where: { id }, data: { status: next, approvedBy: next === "APPROVED" ? user.name : null } });
     await audit(user, `costing.${action}`, "CostSheet", sheetId, { status: v!.status }, { versionNo: v!.versionNo, status: next });
     // A manager's approval releases the requisitions that depend on it.
-    if (next === "APPROVED") try { await catchUp(user); } catch (e) { console.error(e); }
+    if (next === "APPROVED") try { await catchUp(user, 25, true); } catch (e) { console.error(e); }
   });
 }
 
@@ -382,7 +382,7 @@ export async function saveAutomation(form: FormData) {
     const automation = Object.fromEntries(RULES.map(([k]) => [k, form.get(k) === "on"]));
     await db.organization.update({ where: { id: user.orgId }, data: { settings: json({ ...(user.org.settings as object), automation }) } });
     await audit(user, "settings.automation", "Organization", user.orgId, undefined, automation);
-    const r = await catchUp(user); if (describe(r)) note += ` Automatically: ${describe(r)}.`;
+    const r = await catchUp(user, 25, true); if (describe(r)) note += ` Automatically: ${describe(r)}.`;
   });
   back("/settings", note, "notice");
 }

@@ -1,9 +1,14 @@
 import "server-only";
+import { cache } from "react";
 import { db } from "./db";
 import { today } from "./dates";
 import type { Input } from "./control";
 
-export async function loadControl(orgId: string, userId: string, f: { buyerId?: string; ownerId?: string } = {}) {
+/** Cached per request, so the header, the dashboard and the briefing share one set of queries. */
+export const loadControl = (orgId: string, userId: string, f: { buyerId?: string; ownerId?: string } = {}) => cached(orgId, userId, f.buyerId ?? "", f.ownerId ?? "");
+const cached = cache((orgId: string, userId: string, buyerId: string, ownerId: string) => load(orgId, userId, { buyerId: buyerId || undefined, ownerId: ownerId || undefined }));
+
+async function load(orgId: string, userId: string, f: { buyerId?: string; ownerId?: string }) {
   const orderWhere = { ...(f.buyerId ? { buyerId: f.buyerId } : {}), ...(f.ownerId ? { merchandiserId: f.ownerId } : {}) };
   const scoped = Object.keys(orderWhere).length > 0;
   const [orders, samples, bookings, sheets, packs, reminders, production, inspections, lcs, tpAll] = await Promise.all([

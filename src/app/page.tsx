@@ -5,19 +5,30 @@ import { Icon3D } from "@/components/icons3d";
 import { Tilt } from "@/components/tilt";
 import { OpenButton } from "@/components/open-button";
 import { currentUser } from "@/lib/auth";
+import { CALCULATORS } from "@/lib/calculators";
+import { REPORTS } from "@/lib/reports";
+import { TEMPLATES } from "@/lib/emails";
 import "./welcome/welcome.css";
 
 export const metadata: Metadata = { title: "MerchAI 360: the garments merchandising workspace" };
 
 const JOURNEY = [
-  ["doc", "Read the tech pack", "Specs, measurements and BOM entries, each with its source, ready for you to confirm."],
-  ["spool", "Work out consumption", "20 calculators for fabric, yarn, thread and cartons, with every step shown."],
-  ["coin", "Cost the style", "Fabric, trims, CM and commercial in saved versions that a manager approves."],
-  ["mail", "Write to the buyer", "17 email templates. You read it, then send it from your own mail."],
-  ["calendar", "Hold the dates", "A TNA calendar counted back from shipment, with samples and delay alerts."],
-  ["box", "Ship and report", "Order summaries and 10 reports in Excel or PDF."],
+  ["doc", "Read the tech pack", "Specs, measurements and BOM entries, each with its source page, waiting for you to confirm."],
+  ["coin", "Cost the style", "Fabric, trims, CM and commercial in saved versions. A manager approves; the buyer gets a quotation with no costs on it."],
+  ["calendar", "Plan the order", "Import POs from Excel. A TNA calendar is counted back from shipment and samples are planned for you."],
+  ["spool", "Book materials", `Requisitions are drafted from the approved costing or BOM. ${CALCULATORS.length} calculators show every step of consumption.`],
+  ["tee", "Run production", "Daily output, AQL inspection and a health light for every order."],
+  ["mail", "Ship and write", `Packing list, invoice, LC tracking and ${TEMPLATES.length} email templates. You read each email, then send it from your own mail.`],
 ] as const;
-const MORE = [["chart", "Dashboard and reports"], ["tee", "Orders and size breakdown"], ["box", "Fabric and trims booking"], ["calendar", "Sample approvals"], ["doc", "Documents with versions"], ["spark", "AI copilot and Excel help"]] as const;
+const AUTO = [
+  ["TNA ticks itself", "A step is ticked only when a record proves it, such as a sample marked approved. Anything else stays open."],
+  ["Drafts the bookings", "A confirmed order with no bookings gets draft requisitions with quantities and wastage, ready to check."],
+  ["Catches price overruns", "If a booked price is above the costing, the dashboard shows the new margin before the money is spent."],
+  ["Links the tech pack", "The order finds its tech pack by style and buyer, and warns when a newer version arrives after approval."],
+  ["Writes the morning briefing", "AI summarises the day's risks from your records. It is a draft you can edit."],
+  ["Chases for you", "Follow-up emails to buyers and suppliers are written from recorded facts. You send them."],
+] as const;
+const MORE = [["chart", "Live dashboard"], ["box", "Fabric and trims"], ["doc", "Documents with versions"], ["calendar", "Sample approvals"], ["tee", "Size breakdown"], ["spark", `AI copilot and ${Object.keys(REPORTS).length} reports`]] as const;
 
 export default async function HomePage() {
   const signedIn = !!(await currentUser());
@@ -25,12 +36,18 @@ export default async function HomePage() {
   return (
     <div className="w">
       <div className="w-hero">
-        <header className="w-nav w-wrap"><Link href="/" aria-label="MerchAI 360 home"><Logo size={40} /></Link><Link href={signedIn ? "/dashboard" : "/login"} className="w-btn w-ghost">{signedIn ? "Dashboard" : "Sign in"}</Link></header>
+        <svg className="w-thread" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 520 C 220 300, 420 640, 640 420 S 980 120, 1220 260" /><circle cx="1220" cy="260" r="6" /></svg>
+        <header className="w-nav w-wrap">
+          <Link href="/" aria-label="MerchAI 360 home"><Logo size={40} /></Link>
+          <nav aria-label="Page sections" className="w-links"><a href="#journey">How it works</a><a href="#automation">Automation</a><a href="#costing">Costing</a></nav>
+          <div className="w-navend"><Link href={signedIn ? "/dashboard" : "/login"} className="w-btn w-ghost">{signedIn ? "Dashboard" : "Sign in"}</Link></div>
+        </header>
         <div className="w-wrap w-top">
           <div className="w-copy">
             <h1>From tech pack to shipment, on one table.</h1>
-            <p>The merchandising workspace for Bangladesh garment teams: costing, consumption, TNA, samples and buyer email, kept together for every style.</p>
+            <p>The merchandising workspace for Bangladesh garment teams: tech pack, costing, TNA, samples, production, shipping and buyer email, kept together for every style. Most of the tracking runs itself.</p>
             <div className="w-actions">{enter}<a href="#journey" className="w-btn w-ghost">See how an order moves</a></div>
+            <ul className="w-proof"><li>No password to try it</li><li>AI drafts, you decide</li><li>Every change is logged</li></ul>
           </div>
           <Tilt className="w-stage">
             <div className="w-scene">
@@ -44,11 +61,13 @@ export default async function HomePage() {
                 </svg>
                 <div className="w-result"><span>180 GSM, 10% wastage</span><strong>2.6611 kg<small> per dozen</small></strong></div>
               </figure>
+              <aside className="w-today" aria-label="Example of the morning list">
+                <p>Today <span>Sample figures</span></p>
+                <ul><li><i className="r" />Fabric booking is 3 days late</li><li><i className="a" />Sample approval due Friday</li><li><i className="g" />Costing approved, margin 12%</li></ul>
+              </aside>
               <span className="w-float f1"><Icon3D name="spool" size={104} /></span>
               <span className="w-float f2"><Icon3D name="coin" size={96} /></span>
-              <span className="w-float f3"><Icon3D name="calendar" size={92} /></span>
               <span className="w-float f4"><Icon3D name="mail" size={84} /></span>
-              <span className="w-float f5"><Icon3D name="spark" size={62} /></span>
             </div>
           </Tilt>
         </div>
@@ -56,10 +75,17 @@ export default async function HomePage() {
 
       <section id="journey" className="w-wrap w-sec">
         <h2>One order, followed all the way through</h2>
-        <ol className="w-journey">{JOURNEY.map(([i, t, d]) => <li key={t}><span className="w-badge"><Icon3D name={i} size={76} /></span><h3>{t}</h3><p>{d}</p></li>)}</ol>
+        <ol className="w-journey">{JOURNEY.map(([i, t, d]) => <li key={t}><span className="w-badge"><Icon3D name={i} size={72} /></span><h3>{t}</h3><p>{d}</p></li>)}</ol>
       </section>
 
-      <section className="w-band">
+      <section id="automation" className="w-wrap w-sec w-auto">
+        <h2>Quiet work, done for you</h2>
+        <p className="w-lead">The routine tracking runs by itself and shows you only what needs a person.</p>
+        <ul className="w-cards">{AUTO.map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}</ul>
+        <p className="w-rule"><b>Never on its own:</b> approving a costing, changing a specification, submitting an order or sending an email.</p>
+      </section>
+
+      <section id="costing" className="w-band">
         <div className="w-wrap w-split">
           <div><h2>Numbers you can defend in front of a buyer</h2><p>Every costing line shows its formula. A missing price stays missing and holds back the total, so nothing is quietly guessed. Old versions stay as they were.</p></div>
           <div className="w-calc" aria-label="Example costing calculation">
@@ -73,15 +99,15 @@ export default async function HomePage() {
 
       <section className="w-wrap w-sec">
         <h2>Everything else on the same table</h2>
-        <ul className="w-more">{MORE.map(([i, t]) => <li key={t}><Icon3D name={i} size={52} /><span>{t}</span></li>)}</ul>
+        <ul className="w-more">{MORE.map(([i, t]) => <li key={t}><Icon3D name={i} size={46} /><span>{t}</span></li>)}</ul>
       </section>
 
       <section className="w-wrap w-end">
         <h2>AI drafts. You decide.</h2>
-        <p>MerchAI never approves a costing, changes a specification or sends an email on its own.</p>
+        <p>Open the shared demo workspace and look around. Other visitors can see it, so do not enter private data.</p>
         <div className="flex justify-center">{enter}</div>
       </section>
-      <footer className="w-wrap w-foot"><Logo size={28} /><span>Garments merchandising workspace</span></footer>
+      <footer className="w-wrap w-foot"><Logo size={28} /><span>Garments merchandising workspace</span><nav aria-label="Footer"><a href="#journey">How it works</a><Link href={signedIn ? "/dashboard" : "/login"}>{signedIn ? "Dashboard" : "Sign in"}</Link></nav></footer>
     </div>
   );
 }

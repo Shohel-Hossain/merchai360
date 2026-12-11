@@ -81,7 +81,11 @@ export async function automateOrder(user: User, orderId: string): Promise<Outcom
 const add = (a: Outcome, b: Outcome) => { for (const k of Object.keys(a) as (keyof Outcome)[]) a[k] += b[k]; return a; };
 
 /** Catches up anything the save hooks did not see: older orders, imported data, newly approved costings, changed settings. */
-export async function catchUp(user: User, limit = 25): Promise<Outcome> {
+const lastCatchUp = new Map<string, number>();
+/** Runs the automation over open orders. Page visits are throttled to once every two minutes per organization, because the scan reads every open order; explicit actions pass force. */
+export async function catchUp(user: User, limit = 25, force = false): Promise<Outcome> {
+  if (!force && Date.now() - (lastCatchUp.get(user.orgId) ?? 0) < 120000) return none();
+  lastCatchUp.set(user.orgId, Date.now());
   const s = await states(db, user.orgId), now = today(), total = none();
   // A bounded batch per visit; the next refresh continues.
   for (const { order } of s.list.filter((x) => hasWork(planOrder(x.state, s.settings, s.done, now))).slice(0, limit)) {
