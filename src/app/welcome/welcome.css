@@ -105,5 +105,5 @@
 .w-cards p { margin-top:8px; color:var(--mute); line-height:1.6; font-size:.95rem; }
 .w-rule { margin-top:26px; text-align:center; font-size:.95rem; }
 .w-auth .w-hero { background:none; }
-@media (max-width:900px) { .w-links { display:none; } .w-navend { margin-left:auto; } .w-cards { grid-template-columns:1fr; } .w-today { left:6px; bottom:-26px; } .w-sec { padding-block:56px; } .w-hero { border-radius:0 0 28px 28px; } }
+@media (max-width:900px) { .w-links { display:none; } .w-navend { margin-left:auto; } .w-cards { grid-template-columns:1fr; } .w-today { position:static; width:auto; margin-top:12px; transform:none; } .w-thread { opacity:.35; } .w-sec { padding-block:56px; } .w-hero { border-radius:0 0 28px 28px; } }
 @media (prefers-reduced-motion:reduce) { .w { scroll-behavior:auto; } .w-thread path,.w-thread circle { animation:none; } .w-cards li { transition:none; } }
