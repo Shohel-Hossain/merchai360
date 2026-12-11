@@ -25,12 +25,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen md:flex">
       <aside className="hidden border-b border-white/10 p-3 text-slate-200 md:sticky md:top-0 md:block md:h-screen md:w-52 md:shrink-0 md:overflow-y-auto md:border-b-0 md:border-r-0 side">
         <Link href="/" title="Home page" className="block px-1 py-1 text-white"><Logo size={30} /></Link>
+        <Link href="/" className="mb-1 block rounded-lg px-2 py-1.5 text-sm text-slate-300 hover:bg-white/10 hover:text-white">Home page</Link>
         <p className="mb-3 truncate px-2 text-xs text-slate-400">{u.org.name}</p>
         <NavLinks items={nav} />
       </aside>
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-edge bg-white px-3 py-2 md:static md:px-8">
-          <Link href="/dashboard" className="mr-auto md:hidden" aria-label="Dashboard"><Logo size={30} /></Link>
+          <Link href="/" className="mr-auto md:hidden" aria-label="Home page"><Logo size={30} /></Link>
           <form action="/search" className="order-last w-full md:order-none md:min-w-40 md:max-w-md md:flex-1 md:w-auto"><input className="input" name="q" placeholder="Search everything" aria-label="Global search" /></form>
           <div className="hidden md:block"><Palette items={[...nav.map(([h, l]) => [l, h] as [string, string]), ...quick]} /></div>
           {quick.length > 0 && <details className="relative"><summary className="btn list-none">+ Quick</summary><div className="card absolute right-0 z-20 mt-1 w-44 p-1 shadow-lg">{quick.map(([l, h]) => <a key={h} href={h} className="block rounded px-3 py-1.5 text-sm hover:bg-slate-100">{l}</a>)}</div></details>}

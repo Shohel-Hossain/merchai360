@@ -14,7 +14,7 @@ export function MobileNav({ items, children }: { items: [string, string][]; chil
   return <div className="md:hidden">
     {open && <div className="fixed inset-0 z-40 bg-slate-900/40" onClick={() => setOpen(false)} aria-hidden="true" />}
     {open && <div role="dialog" aria-label="All pages" className="fixed inset-x-0 bottom-16 z-50 max-h-[70vh] overflow-y-auto rounded-t-2xl border border-edge bg-white p-3 shadow-2xl">
-      <div className="grid grid-cols-3 gap-2">{items.map(([h, l]) => <Link key={h} href={h} aria-current={on(h) ? "page" : undefined} className={`flex min-h-12 items-center justify-center rounded-lg border px-2 py-2 text-center text-sm font-medium ${on(h) ? "border-accent bg-indigo-50 text-accent" : "border-edge"}`}>{l}</Link>)}</div>
+      <div className="grid grid-cols-3 gap-2"><Link href="/" className="flex min-h-12 items-center justify-center rounded-lg border border-edge px-2 py-2 text-center text-sm font-medium">Home page</Link>{items.map(([h, l]) => <Link key={h} href={h} aria-current={on(h) ? "page" : undefined} className={`flex min-h-12 items-center justify-center rounded-lg border px-2 py-2 text-center text-sm font-medium ${on(h) ? "border-accent bg-indigo-50 text-accent" : "border-edge"}`}>{l}</Link>)}</div>
       <div className="mt-3 border-t border-edge pt-3">{children}</div>
     </div>}
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-50 flex border-t border-edge bg-white pb-[env(safe-area-inset-bottom)]">
