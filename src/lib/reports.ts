@@ -19,7 +19,7 @@ export type Filter = { buyerId?: string; from?: string; to?: string };
 
 const orders = (orgId: string, f: Filter) => db.order.findMany({
   where: { orgId, ...(f.buyerId ? { buyerId: f.buyerId } : {}), shipmentDate: { ...(f.from ? { gte: new Date(f.from) } : {}), ...(f.to ? { lte: new Date(f.to) } : {}) } },
-  include: { buyer: true, tna: true }, orderBy: { shipmentDate: "asc" },
+  include: { buyer: true, tna: true }, orderBy: { shipmentDate: "asc" }, relationLoadStrategy: "join",
 });
 const sheets = (orgId: string) => db.costSheet.findMany({ where: { orgId }, include: { versions: { orderBy: { versionNo: "asc" } } }, orderBy: { createdAt: "desc" } });
 const res = (v: { result: unknown }) => v.result as CostResult;

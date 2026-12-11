@@ -12,7 +12,7 @@ async function load(orgId: string, userId: string, f: { buyerId?: string; ownerI
   const orderWhere = { ...(f.buyerId ? { buyerId: f.buyerId } : {}), ...(f.ownerId ? { merchandiserId: f.ownerId } : {}) };
   const scoped = Object.keys(orderWhere).length > 0;
   const [orders, samples, bookings, sheets, packs, reminders, production, inspections, lcs, tpAll] = await Promise.all([
-    db.order.findMany({ where: { orgId, ...orderWhere }, include: { buyer: true, tna: true }, orderBy: { shipmentDate: "asc" } }),
+    db.order.findMany({ where: { orgId, ...orderWhere }, include: { buyer: true, tna: true }, orderBy: { shipmentDate: "asc" }, relationLoadStrategy: "join" }),
     db.sample.findMany({ where: { orgId, ...(scoped ? { order: orderWhere } : {}) } }),
     db.booking.findMany({ where: { orgId, ...(scoped ? { order: orderWhere } : {}) } }),
     db.costSheet.findMany({ where: { orgId }, select: { id: true, orderId: true, styleNo: true, currency: true, versions: { select: { versionNo: true, status: true, data: true, result: true } } } }),
