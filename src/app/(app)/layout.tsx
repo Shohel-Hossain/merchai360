@@ -38,7 +38,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Link href="/notifications" className="btn" aria-label={`${count} notifications`}>Alerts{count > 0 && <span className="ml-1 rounded-full bg-red-600 px-1.5 text-xs text-white">{count}</span>}</Link>
           <form action={logout} className="ml-auto hidden items-center gap-2 md:flex"><Link href="/settings" className="text-right text-xs"><div className="font-medium">{u.name}</div><div className="text-slate-500">{u.role}</div></Link><button className="btn">Sign out</button></form>
         </header>
-        {u.role === "GUEST" && <p className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 md:px-8">Guest mode: a shared space, so anyone can see and change what you enter here. This includes uploaded files and AI chats. Do not use real buyer or company data. Uploads and AI have daily limits.</p>}
         <main className="p-3 pb-24 sm:p-4 sm:pb-24 md:p-8">{children}</main>
         <MobileNav items={nav}><form action={logout} className="flex items-center justify-between gap-2"><Link href="/settings" className="text-sm"><b>{u.name}</b> <span className="text-slate-500">{u.role}</span></Link><button className="btn">Sign out</button></form></MobileNav>
       </div>
