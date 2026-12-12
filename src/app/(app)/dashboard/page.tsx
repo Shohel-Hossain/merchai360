@@ -26,6 +26,7 @@ import { quickUpdate } from "../../mod/quick";
 
 const TONE = { RED: "red", AMBER: "amber", GREEN: "green" } as const;
 const AREAS = ["LC", "Inspection", "Production", "TNA", "Sample", "Material", "Costing", "Shipment", "Tech pack", "Reminder"];
+const PIPE = [["NEW", "Received"], ["CONFIRMED", "Confirmed"], ["IN_PRODUCTION", "In production"], ["SHIPPED", "Shipped"]] as const;
 const TABS = [["today", "Today"], ["orders", "Orders"], ["followups", "Follow-ups"], ["analytics", "Analytics"]] as const;
 const KIND = { Ship: "border-red-500", Sample: "border-violet-500", Material: "border-amber-500", TNA: "border-indigo-500", Reminder: "border-slate-400" } as const;
 const TILES = [["New order", "/orders/new", "box"], ["Import Excel", "/import-orders", "chart"], ["New sample", "/samples/new", "tee"], ["New booking", "/bookings/new", "spool"], ["Production", "/production", "calendar"], ["Costing", "/costing", "coin"], ["Write email", "/email", "mail"]] as const;
@@ -75,6 +76,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     </header>
 
     {edit && <nav aria-label="Quick actions" className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:gap-3 sm:overflow-visible sm:px-0 lg:grid-cols-7">{TILES.map(([l, h, icon]) => <Link key={h} href={h} className="tile card flex w-24 shrink-0 snap-start flex-col items-center gap-1 p-2 text-center text-xs font-medium hover:border-accent sm:w-auto sm:p-3 sm:text-sm"><Icon3D name={icon} size={38} />{l}</Link>)}</nav>}
+
+    <section aria-label="Order pipeline" className="card p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="display text-base font-semibold">Order to shipment</h2>
+        <div className="flex flex-wrap gap-2"><a className="btn" href="/api/master-workbook">Download master Excel</a>{edit && <Link className="btn" href="/copilot">Ask AI</Link>}</div></div>
+      <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{PIPE.map(([st, label]) => { const os = input.orders.filter((o) => o.status === st), pcs = os.reduce((a, o) => a + o.quantity, 0), late = st === "SHIPPED" ? 0 : os.filter((o) => o.shipmentDate < now).length;
+        return <li key={st} className="min-w-0 rounded-xl border border-edge bg-white/70 p-3"><p className="truncate text-xs font-medium text-slate-500">{label}</p><p className="display text-2xl font-semibold">{os.length}</p><p className="truncate text-xs text-slate-500">{pcs.toLocaleString("en-US")} pcs{late ? <span className="ml-1 font-semibold text-red-600">{late} late</span> : null}</p></li>; })}</ol>
+    </section>
 
     <div className="flex flex-wrap items-center justify-between gap-3"><Live at={new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka" })} />
       <form className="flex w-full gap-2 sm:w-auto"><input type="hidden" name="tab" value={tab} /><select className="input min-w-0 flex-1 sm:w-40 sm:flex-none" name="buyerId" aria-label="Buyer filter" defaultValue={buyerId} key={`b${buyerId}`}><option value="">All buyers</option>{buyers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
