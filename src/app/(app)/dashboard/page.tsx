@@ -79,7 +79,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
     <section aria-label="Order pipeline" className="card p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="display text-base font-semibold">Order to shipment</h2>
-        <div className="flex flex-wrap gap-2"><a className="btn" href="/api/master-workbook">Download master Excel</a>{edit && <Link className="btn" href="/copilot">Ask AI</Link>}</div></div>
+        <div className="flex flex-wrap gap-2"><Link className="btn" href="/risk">Risk board</Link><a className="btn" href="/api/master-workbook">Download master Excel</a>{edit && <Link className="btn" href="/copilot">Ask AI</Link>}</div></div>
       <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{PIPE.map(([st, label]) => { const os = input.orders.filter((o) => o.status === st), pcs = os.reduce((a, o) => a + o.quantity, 0), late = st === "SHIPPED" ? 0 : os.filter((o) => o.shipmentDate < now).length;
         return <li key={st} className="min-w-0 rounded-xl border border-edge bg-white/70 p-3"><p className="truncate text-xs font-medium text-slate-500">{label}</p><p className="display text-2xl font-semibold">{os.length}</p><p className="truncate text-xs text-slate-500">{pcs.toLocaleString("en-US")} pcs{late ? <span className="ml-1 font-semibold text-red-600">{late} late</span> : null}</p></li>; })}</ol>
     </section>

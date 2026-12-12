@@ -414,3 +414,16 @@ export async function orderReview(orderId: string, lang: "en" | "bn"): Promise<{
     return { text: await askAi(user, "order-review", `You are a senior garments merchandising manager reviewing one order. Using only the data given: 1) one line on whether the order is safe, 2) the main risks and why, 3) the next three actions in order, 4) what to ask the buyer or suppliers. If a figure is missing, say it is missing; never invent dates, prices or quantities. Be short. ${language}`, [{ role: "user", content: data }]) };
   } catch (e) { console.error(e); return { error: message(e) }; }
 }
+
+/** An AI draft recovery plan for a red or amber order. It reads records and changes nothing. */
+export async function orderRecovery(orderId: string): Promise<{ text?: string; error?: string }> {
+  try {
+    const user = await requireUser("edit");
+    const c = control(await loadControl(user.orgId, user.id, {}), today());
+    const h = c.orders.find((x) => x.order.id === String(orderId).slice(0, 40));
+    if (!h) return { error: "This order is not open or was not found." };
+    const data = JSON.stringify({ date: iso(today()), order: h.order.internalNo, buyer: h.order.buyer.name, style: h.order.styleNo, quantity: h.order.quantity, daysToShip: h.daysLeft, health: h.light, reasons: h.reasons, nextStep: h.next, tnaDonePct: h.tnaPct, materialInPct: h.materialPct, sewnPct: h.sewnPct,
+      openActions: c.actions.filter((a) => a.ref === h.order.internalNo).slice(0, 25).map((a) => ({ priority: a.level, area: a.area, what: a.text, date: iso(a.due) })) });
+    return { text: await askAi(user, "order-recovery", "You are a senior garments merchandising manager. This order is at risk of shipping late. Using only the data given: 1) the root cause in one or two lines, 2) up to four recovery options such as partial shipment, overtime, fabric or trims expediting, buyer extension request or air freight, each with what must be true for it to work and the cost or buyer-approval it needs, 3) the one option you would try first and why, 4) what to ask the buyer and suppliers today. Cost figures that are not in the data must be written as 'to be confirmed'. Never invent dates, prices, quantities or buyer commitments. Be short. Write in plain English.", [{ role: "user", content: data }]) };
+  } catch (e) { console.error(e); return { error: message(e) }; }
+}
