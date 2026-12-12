@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/brand";
 import { Icon3D } from "@/components/icons3d";
 import { Tilt } from "@/components/tilt";
+import { ProductTabs } from "@/components/product-tabs";
 import { OpenButton } from "@/components/open-button";
 import { currentUser } from "@/lib/auth";
 import { CALCULATORS } from "@/lib/calculators";
@@ -32,6 +33,14 @@ const WHO = [
   ["Merchandisers", "A morning list of what to do first, one-click follow-ups, and drafts for emails and reviews. You press send, not the system."],
   ["Merchandising managers", "Red, amber and on-track orders at a glance, costings waiting for approval, and a record of who changed what."],
   ["Costing and sourcing", "Versioned costings, margin checks, supplier quotations and a calculator for every consumption question."],
+] as const;
+const FAQ = [
+  ["Can the AI approve a costing or send an email?", "No. It reads records and writes drafts. A person approves costings, confirms specifications and sends every email from their own mail program."],
+  ["Is the demo workspace private?", "No. The no-password workspace is shared, so other visitors can see what is in it. Do not enter real buyer or price data there."],
+  ["Does it work on a phone?", "Yes. On a phone the menu moves to the bottom and the morning list, orders and costing fit the screen."],
+  ["Where do the dates and ticks in the TNA come from?", "Dates are counted back from the shipment date. A step is ticked only when a record proves it, such as an approved sample. Everything else stays open for you."],
+  ["Can I bring my existing orders and costings?", "Yes. Orders can be imported from an Excel file, and costing lines can be filled from an Excel template. Any row with a problem is reported instead of being guessed."],
+  ["Who can see what is changed?", "Every critical change is written to an audit log with who made it and when. Each organization's data is kept apart from the others."],
 ] as const;
 const MORE = [["chart", "Live dashboard"], ["box", "Fabric and trims"], ["doc", "Documents with versions"], ["calendar", "Sample approvals"], ["tee", "Size breakdown"], ["spark", `AI copilot and ${Object.keys(REPORTS).length} reports`]] as const;
 
@@ -92,10 +101,10 @@ export default async function HomePage() {
         <h2>Open it in the morning and know what to do first</h2>
         <p className="w-lead">One list of what is urgent, what is waiting for a decision, and which orders are red, amber or on track. It updates itself while you work, on a laptop or a phone.</p>
         <div className="w-shots">
-          <figure className="w-browser"><div className="w-bar" aria-hidden="true"><i /><i /><i /></div><img src="/shots/dashboard-desktop.webp" width="1440" height="900" alt="The Merchandising AI 360 dashboard on a laptop: a morning summary, quick actions and a list of urgent tasks" loading="lazy" /></figure>
+          <ProductTabs />
           <figure className="w-phone"><img src="/shots/dashboard-phone.webp" width="390" height="844" alt="The same dashboard on a phone, with a bottom menu" loading="lazy" /></figure>
         </div>
-        <p className="w-note">Screenshots use sample data from a fictional company.</p>
+        <p className="w-note">Screenshots use sample data from a fictional company. Not every screen is shown here.</p>
       </section>
 
       <section id="automation" className="w-wrap w-sec w-auto">
@@ -125,6 +134,11 @@ export default async function HomePage() {
       <section className="w-wrap w-sec">
         <h2>Everything else on the same table</h2>
         <ul className="w-more">{MORE.map(([i, t]) => <li key={t}><Icon3D name={i} size={46} /><span>{t}</span></li>)}</ul>
+      </section>
+
+      <section className="w-wrap w-sec" aria-labelledby="faq">
+        <h2 id="faq">Questions people ask first</h2>
+        <div className="w-faq">{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
       </section>
 
       <section className="w-wrap w-end">
