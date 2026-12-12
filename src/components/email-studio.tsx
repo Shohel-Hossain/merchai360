@@ -26,7 +26,7 @@ export function EmailStudio({ initial, ai, saved }: { initial: Draft; ai: boolea
         <a className="btn" href={`mailto:${encodeURIComponent(d.to)}?subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}`} onClick={(e) => { if (holes.length && !confirm("There are unfilled [placeholders]. Open anyway?")) e.preventDefault(); }}>Open in my mail app</a>
         {d.id && <a className="btn" href={`/api/email/${d.id}`}>Export .eml (saved version)</a>}
       </div>
-      <p className="text-xs text-slate-500">MerchAI never sends email. You review and send it yourself.</p>
+      <p className="text-xs text-slate-500">Merchandising AI 360 never sends email. You review and send it yourself.</p>
       {msg && <p role="status" className="text-sm">{msg}</p>}
     </div>
     <div className="card h-fit space-y-2 p-4"><h2 className="font-semibold">AI writing assistant</h2>

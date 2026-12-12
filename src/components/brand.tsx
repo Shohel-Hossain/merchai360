@@ -19,5 +19,5 @@ export function Mark({ size = 40 }: { size?: number }) {
   );
 }
 export const Logo = ({ size = 36 }: { size?: number }) => (
-  <span className="inline-flex items-center gap-2.5"><Mark size={size} /><span style={{ fontFamily: "'Bricolage Grotesque Variable', sans-serif", fontWeight: 750, fontSize: size * 0.56, letterSpacing: "-0.02em" }}>MerchAI 360</span></span>
+  <span className="inline-flex items-center gap-2.5"><Mark size={size} /><span aria-label="Merchandising AI 360" style={{ fontFamily: "'Bricolage Grotesque Variable', sans-serif", letterSpacing: "-0.02em", lineHeight: 1.02, display: "grid" }}><span style={{ fontWeight: 500, fontSize: size * 0.4, opacity: 0.85 }}>Merchandising</span><span style={{ fontWeight: 800, fontSize: size * 0.62 }}>AI 360</span></span></span>
 );

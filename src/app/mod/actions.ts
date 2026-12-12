@@ -319,7 +319,7 @@ export async function sendChat(form: FormData) {
     const context = c ? c.context : str(form, "context", 60);
     const history = ((c?.messages ?? []) as unknown as Msg[]);
     const data = await buildContext(context, user.orgId);
-    const answer = await askAi(user, "copilot", `You are the MerchAI 360 merchandising copilot. Use garments merchandising terminology. For arithmetic, show the formula and inputs, and point the user to the Costing or Consumption screens for official calculations. Today is ${iso(today())}. Answer in the language the user writes in; emails to buyers in English.\n\n<data>\n${data || "No record selected."}\n</data>`, [...history.slice(-20), { role: "user", content: text }]);
+    const answer = await askAi(user, "copilot", `You are the Merchandising AI 360 copilot. Use garments merchandising terminology. For arithmetic, show the formula and inputs, and point the user to the Costing or Consumption screens for official calculations. Today is ${iso(today())}. Answer in the language the user writes in; emails to buyers in English.\n\n<data>\n${data || "No record selected."}\n</data>`, [...history.slice(-20), { role: "user", content: text }]);
     const messages = json([...history, { role: "user", content: text }, { role: "assistant", content: answer }]);
     if (c) await db.conversation.update({ where: { id }, data: { messages } });
     else target = (await db.conversation.create({ data: { orgId: user.orgId, userId: user.id, title: text.slice(0, 80), context, messages } })).id;

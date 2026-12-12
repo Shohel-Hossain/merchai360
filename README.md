@@ -1,4 +1,4 @@
-# MerchAI 360
+# Merchandising AI 360
 AI workspace for garments merchandising: costing, consumption, tech pack analysis, BOM, orders, TNA, samples, materials, email, spreadsheets, reports, documents and buyer/supplier records. Next.js, TypeScript, Tailwind, Recharts, PostgreSQL, Prisma, Claude API.
 
 ## Modules

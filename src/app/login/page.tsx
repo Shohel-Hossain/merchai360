@@ -11,7 +11,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   return (
     <main className="w w-auth">
       <div className="w-auth-side">
-        <Link href="/" aria-label="MerchAI 360 home"><Logo size={40} /></Link>
+        <Link href="/" aria-label="Merchandising AI 360 home"><Logo size={40} /></Link>
         <div className="w-auth-icons">{["tee", "spool", "coin", "calendar", "mail"].map((n, i) => <span key={n} className="w-float" style={{ animationDelay: `${i * 0.12}s,${i * 0.7}s` }}><Icon3D name={n} size={92} /></span>)}</div>
         <h2>From tech pack to shipment, on one table.</h2>
       </div>

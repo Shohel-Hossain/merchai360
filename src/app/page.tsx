@@ -10,7 +10,7 @@ import { REPORTS } from "@/lib/reports";
 import { TEMPLATES } from "@/lib/emails";
 import "./welcome/welcome.css";
 
-export const metadata: Metadata = { title: "MerchAI 360: the garments merchandising workspace" };
+export const metadata: Metadata = { title: "Merchandising AI 360: the garments merchandising workspace" };
 
 const JOURNEY = [
   ["doc", "Read the tech pack", "Specs, measurements and BOM entries, each with its source page, waiting for you to confirm."],
@@ -28,6 +28,11 @@ const AUTO = [
   ["Writes the morning briefing", "AI summarises the day's risks from your records. It is a draft you can edit."],
   ["Chases for you", "Follow-up emails to buyers and suppliers are written from recorded facts. You send them."],
 ] as const;
+const WHO = [
+  ["Merchandisers", "A morning list of what to do first, one-click follow-ups, and drafts for emails and reviews. You press send, not the system."],
+  ["Merchandising managers", "Red, amber and on-track orders at a glance, costings waiting for approval, and a record of who changed what."],
+  ["Costing and sourcing", "Versioned costings, margin checks, supplier quotations and a calculator for every consumption question."],
+] as const;
 const MORE = [["chart", "Live dashboard"], ["box", "Fabric and trims"], ["doc", "Documents with versions"], ["calendar", "Sample approvals"], ["tee", "Size breakdown"], ["spark", `AI copilot and ${Object.keys(REPORTS).length} reports`]] as const;
 
 export default async function HomePage() {
@@ -38,12 +43,13 @@ export default async function HomePage() {
       <div className="w-hero">
         <svg className="w-thread" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 520 C 220 300, 420 640, 640 420 S 980 120, 1220 260" /><circle cx="1220" cy="260" r="6" /></svg>
         <header className="w-nav w-wrap">
-          <Link href="/" aria-label="MerchAI 360 home"><Logo size={40} /></Link>
+          <Link href="/" aria-label="Merchandising AI 360 home"><Logo size={40} /></Link>
           <nav aria-label="Page sections" className="w-links"><a href="#journey">How it works</a><a href="#desk">Your desk</a><a href="#automation">Automation</a><a href="#costing">Costing</a></nav>
           <div className="w-navend"><Link href={signedIn ? "/dashboard" : "/login"} className="w-btn w-ghost">{signedIn ? "Dashboard" : "Sign in"}</Link></div>
         </header>
         <div className="w-wrap w-top">
           <div className="w-copy">
+            <p className="w-kicker">For Bangladesh RMG teams</p>
             <h1>From tech pack to shipment, on one table.</h1>
             <p>The merchandising workspace for Bangladesh garment teams: tech pack, costing, TNA, samples, production, shipping and buyer email, kept together for every style. Most of the tracking runs itself.</p>
             <div className="w-actions">{enter}<a href="#journey" className="w-btn w-ghost">See how an order moves</a></div>
@@ -73,6 +79,10 @@ export default async function HomePage() {
         </div>
       </div>
 
+      <ul className="w-wrap w-facts" aria-label="What is inside">
+        {([[CALCULATORS.length, "consumption calculators"], [TEMPLATES.length, "email templates"], [Object.keys(REPORTS).length, "reports"], [JOURNEY.length, "steps from tech pack to shipment"]] as const).map(([n, l]) => <li key={l}><b>{n}</b><span>{l}</span></li>)}
+      </ul>
+
       <section id="journey" className="w-wrap w-sec">
         <h2>One order, followed all the way through</h2>
         <ol className="w-journey">{JOURNEY.map(([i, t, d], n) => <li key={t}><span className="w-badge"><Icon3D name={i} size={72} /><em>{n + 1}</em></span><h3>{t}</h3><p>{d}</p></li>)}</ol>
@@ -82,7 +92,7 @@ export default async function HomePage() {
         <h2>Open it in the morning and know what to do first</h2>
         <p className="w-lead">One list of what is urgent, what is waiting for a decision, and which orders are red, amber or on track. It updates itself while you work, on a laptop or a phone.</p>
         <div className="w-shots">
-          <figure className="w-browser"><div className="w-bar" aria-hidden="true"><i /><i /><i /></div><img src="/shots/dashboard-desktop.webp" width="1440" height="900" alt="The MerchAI 360 dashboard on a laptop: a morning summary, quick actions and a list of urgent tasks" loading="lazy" /></figure>
+          <figure className="w-browser"><div className="w-bar" aria-hidden="true"><i /><i /><i /></div><img src="/shots/dashboard-desktop.webp" width="1440" height="900" alt="The Merchandising AI 360 dashboard on a laptop: a morning summary, quick actions and a list of urgent tasks" loading="lazy" /></figure>
           <figure className="w-phone"><img src="/shots/dashboard-phone.webp" width="390" height="844" alt="The same dashboard on a phone, with a bottom menu" loading="lazy" /></figure>
         </div>
         <p className="w-note">Screenshots use sample data from a fictional company.</p>
@@ -93,6 +103,11 @@ export default async function HomePage() {
         <p className="w-lead">The routine tracking runs by itself and shows you only what needs a person.</p>
         <ul className="w-cards">{AUTO.map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}</ul>
         <p className="w-rule"><b>Never on its own:</b> approving a costing, changing a specification, submitting an order or sending an email.</p>
+      </section>
+
+      <section className="w-wrap w-sec" aria-labelledby="who">
+        <h2 id="who">Made for the people who run the order</h2>
+        <ul className="w-cards">{WHO.map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}</ul>
       </section>
 
       <section id="costing" className="w-band">
