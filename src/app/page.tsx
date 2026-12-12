@@ -39,7 +39,7 @@ export default async function HomePage() {
         <svg className="w-thread" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 520 C 220 300, 420 640, 640 420 S 980 120, 1220 260" /><circle cx="1220" cy="260" r="6" /></svg>
         <header className="w-nav w-wrap">
           <Link href="/" aria-label="MerchAI 360 home"><Logo size={40} /></Link>
-          <nav aria-label="Page sections" className="w-links"><a href="#journey">How it works</a><a href="#automation">Automation</a><a href="#costing">Costing</a></nav>
+          <nav aria-label="Page sections" className="w-links"><a href="#journey">How it works</a><a href="#desk">Your desk</a><a href="#automation">Automation</a><a href="#costing">Costing</a></nav>
           <div className="w-navend"><Link href={signedIn ? "/dashboard" : "/login"} className="w-btn w-ghost">{signedIn ? "Dashboard" : "Sign in"}</Link></div>
         </header>
         <div className="w-wrap w-top">
@@ -75,7 +75,17 @@ export default async function HomePage() {
 
       <section id="journey" className="w-wrap w-sec">
         <h2>One order, followed all the way through</h2>
-        <ol className="w-journey">{JOURNEY.map(([i, t, d]) => <li key={t}><span className="w-badge"><Icon3D name={i} size={72} /></span><h3>{t}</h3><p>{d}</p></li>)}</ol>
+        <ol className="w-journey">{JOURNEY.map(([i, t, d], n) => <li key={t}><span className="w-badge"><Icon3D name={i} size={72} /><em>{n + 1}</em></span><h3>{t}</h3><p>{d}</p></li>)}</ol>
+      </section>
+
+      <section id="desk" className="w-wrap w-sec">
+        <h2>Open it in the morning and know what to do first</h2>
+        <p className="w-lead">One list of what is urgent, what is waiting for a decision, and which orders are red, amber or on track. It updates itself while you work, on a laptop or a phone.</p>
+        <div className="w-shots">
+          <figure className="w-browser"><div className="w-bar" aria-hidden="true"><i /><i /><i /></div><img src="/shots/dashboard-desktop.webp" width="1440" height="900" alt="The MerchAI 360 dashboard on a laptop: a morning summary, quick actions and a list of urgent tasks" loading="lazy" /></figure>
+          <figure className="w-phone"><img src="/shots/dashboard-phone.webp" width="390" height="844" alt="The same dashboard on a phone, with a bottom menu" loading="lazy" /></figure>
+        </div>
+        <p className="w-note">Screenshots use sample data from a fictional company.</p>
       </section>
 
       <section id="automation" className="w-wrap w-sec w-auto">
